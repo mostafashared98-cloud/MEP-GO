@@ -1,7 +1,11 @@
-const CACHE_NAME = 'mep-field-companion-v2.5.1';
+const CACHE_NAME = 'mep-field-companion-v3.1.1';
 const ASSETS = [
   './',
   './index.html',
+  './styles.css',
+  './data-seed.js',
+  './app-core.js',
+  './app-calcs.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
@@ -23,21 +27,24 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  const isNav = event.request.mode === 'navigate' || event.request.url.endsWith('/') || event.request.url.endsWith('/index.html');
-  if (isNav) {
+  const url = new URL(event.request.url);
+  const isCodeAsset = event.request.mode === 'navigate' || /\/(index\.html)?$|\.(html|css|js|json)$/i.test(url.pathname);
+  if (isCodeAsset) {
     event.respondWith(
       fetch(event.request).then((resp) => {
-        if (resp && resp.ok) {
+        if (resp && resp.ok && resp.type === 'basic') {
           const copy = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
         return resp;
-      }).catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+      }).catch(() =>
+        caches.match(event.request, { ignoreSearch: true }).then((c) => c || caches.match('./index.html'))
+      )
     );
     return;
   }
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((resp) => {
         if (resp && resp.ok && resp.type === 'basic') {
