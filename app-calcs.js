@@ -18,7 +18,7 @@
     { id: 'genvent', name: '🌀 تهوية مولد/محول', cat: 'hvac' },
     { id: 'water', name: '💧 مواسير التغذية', cat: 'plumbing' },
     { id: 'booster', name: '⚙️ طلمبة الرفع', cat: 'plumbing' },
-    { id: 'hotwater', name: '🔥 سخان مركزي', cat: 'plumbing' },
+    { id: 'hotwater', name: '🔥 سخانات المياه', cat: 'plumbing' },
     { id: 'storm', name: '🌧️ صرف الأمطار', cat: 'plumbing' },
     { id: 'domtank', name: '💧 خزانات ونقل مياه', cat: 'plumbing' },
     { id: 'drainage', name: '🚽 صرف وبيارة وشحوم', cat: 'plumbing' },
@@ -690,11 +690,28 @@
       SCH40_PIPES.map((p, i) => `<option value="${i}">${p.nps} (DN${p.dn}) — ID ${(p.idIn*25.4).toFixed(1)}mm</option>`).join('');
   }
 
+  let chwAnchor = { mode: 'tr', val: null };
   document.querySelectorAll('[data-chwmode]').forEach(b => b.addEventListener('click', () => {
-    chwMode = b.dataset.chwmode;
+    const newMode = b.dataset.chwmode;
+    if (newMode === chwMode) return;
+    const prevMode = chwMode;
+    const inp = document.getElementById('chwVal');
+    const curVal = parseFloat(inp.value);
+    const dt = parseFloat(document.getElementById('chwDt').value) || 10;
+    chwMode = newMode;
     document.querySelectorAll('[data-chwmode]').forEach(x => x.classList.toggle('active', x.dataset.chwmode === chwMode));
     document.getElementById('chwDtGroup').style.display = chwMode === 'tr' ? 'block' : 'none';
     document.getElementById('lblChwIn').textContent = chwMode === 'tr' ? 'الحمل التبريدي (TR)' : (chwMode === 'gpm' ? 'التدفق (US GPM)' : 'التدفق (L/s)');
+    if (chwAnchor.val !== null && chwMode === chwAnchor.mode) {
+      inp.value = chwAnchor.val;
+    } else if (!isNaN(curVal) && curVal > 0) {
+      if (chwAnchor.val === null) chwAnchor = { mode: prevMode, val: curVal };
+      const gpm = prevMode === 'tr' ? curVal * (24 / dt) : (prevMode === 'gpm' ? curVal : curVal * 15.850323);
+      if (chwMode === 'tr') inp.value = +((gpm * dt) / 24).toFixed(1);
+      else if (chwMode === 'gpm') inp.value = +gpm.toFixed(1);
+      else inp.value = +(gpm / 15.850323).toFixed(2);
+    }
+    if (typeof persistSingleCalcInput === 'function') persistSingleCalcInput(inp);
     calcChw();
   }));
 
@@ -744,7 +761,18 @@
         </div>
       </div>`;
   }
-  ['chwVal', 'chwDt', 'chwC', 'chwSize'].forEach(id => document.getElementById(id).addEventListener('input', calcChw));
+  ['chwVal', 'chwDt'].forEach(id => {
+    const fn = () => {
+      const v = parseFloat(document.getElementById('chwVal').value);
+      chwAnchor = { mode: chwMode, val: (!isNaN(v) && v > 0) ? v : null };
+      const sz = document.getElementById('chwSize');
+      if (sz && sz.value !== 'auto') { sz.value = 'auto'; if (typeof persistSingleCalcInput === 'function') persistSingleCalcInput(sz); }
+      calcChw();
+    };
+    document.getElementById(id).addEventListener('input', fn);
+    document.getElementById(id).addEventListener('change', fn);
+  });
+  document.getElementById('chwC').addEventListener('input', calcChw);
   document.getElementById('chwC').addEventListener('change', calcChw);
   document.getElementById('chwSize').addEventListener('change', calcChw);
   document.getElementById('btnCopyChw').addEventListener('click', () => lastChwSummary && copyText(lastChwSummary, 'تم نسخ مقاس ماسورة التشيلد 📋'));
@@ -774,6 +802,21 @@
       }
     }
     return 3;
+  }
+
+  function gpmToWsfu(gpm, flushType) {
+    const col = flushType === 'valve' ? 2 : 1;
+    if (gpm <= IPC_CURVE[0][col]) return IPC_CURVE[0][0];
+    if (gpm >= IPC_CURVE[IPC_CURVE.length - 1][col]) return IPC_CURVE[IPC_CURVE.length - 1][0];
+    for (let i = 0; i < IPC_CURVE.length - 1; i++) {
+      const y0 = IPC_CURVE[i][col], y1 = IPC_CURVE[i + 1][col];
+      if (gpm >= y0 && gpm <= y1) {
+        const x0 = IPC_CURVE[i][0], x1 = IPC_CURVE[i + 1][0];
+        if (y1 === y0) return x0;
+        return x0 + ((gpm - y0) / (y1 - y0)) * (x1 - x0);
+      }
+    }
+    return 1;
   }
 
   const WATER_PIPES = {
@@ -858,10 +901,12 @@
     grid.querySelectorAll('[data-fchg]').forEach(b => b.addEventListener('click', () => {
       const [fid, d] = b.dataset.fchg.split('|');
       fixCounts[fid] = Math.max(0, (fixCounts[fid] || 0) + Number(d));
+      waterOverrideIdx = null;
       renderFixtureCounters(); calcWater();
     }));
     grid.querySelectorAll('[data-finp]').forEach(inp => inp.addEventListener('change', () => {
       fixCounts[inp.dataset.finp] = Math.max(0, Math.round(parseFloat(inp.value) || 0));
+      waterOverrideIdx = null;
       renderFixtureCounters(); calcWater();
     }));
   }
@@ -985,7 +1030,7 @@
   }
   ['wOcc', 'wFlush', 'wMat', 'wMaxV', 'wDirectFu'].forEach(id => {
     const handler = () => {
-      if (id === 'wMat') waterOverrideIdx = null;
+      waterOverrideIdx = null;
       if (waterMode === 'fixtures' && (id === 'wOcc' || id === 'wFlush')) renderFixtureCounters();
       calcWater();
     };
@@ -997,19 +1042,49 @@
 
   /* ---- Calc 6: Booster Pump Duty Point (WSFU or Direct Flow + Editable Safety Factors) ---- */
   let bpMode = 'wsfu';
+  let bpAnchor = { mode: 'wsfu', val: null };
   let lastBoosterSummary = '';
 
   document.querySelectorAll('[data-bpmode]').forEach(b => b.addEventListener('click', () => {
-    bpMode = b.dataset.bpmode;
-    document.querySelectorAll('[data-bpmode]').forEach(x => x.classList.toggle('active', x.dataset.bpmode === bpMode));
-    document.getElementById('bpFlushGroup').style.display = bpMode === 'wsfu' ? 'block' : 'none';
+    const newMode = b.dataset.bpmode;
+    if (newMode === bpMode) return;
+    const prevMode = bpMode;
     const lbl = document.getElementById('lblBpIn');
     const inp = document.getElementById('bpWsfu');
-    if (bpMode === 'wsfu') { lbl.textContent = 'إجمالي WSFU للمبنى'; inp.value = 23.9; }
-    else if (bpMode === 'ls') { lbl.textContent = 'التدفق الأقصى (L/s)'; inp.value = 1.33; }
-    else { lbl.textContent = 'التدفق الأقصى (m³/h)'; inp.value = 4.8; }
+    const flush = document.getElementById('bpFlush').value;
+    const curVal = parseFloat(inp.value);
+    bpMode = newMode;
+    document.querySelectorAll('[data-bpmode]').forEach(x => x.classList.toggle('active', x.dataset.bpmode === bpMode));
+    document.getElementById('bpFlushGroup').style.display = bpMode === 'wsfu' ? 'block' : 'none';
+    if (bpMode === 'wsfu') lbl.textContent = 'إجمالي WSFU للمبنى';
+    else if (bpMode === 'ls') lbl.textContent = 'التدفق الأقصى (L/s)';
+    else lbl.textContent = 'التدفق الأقصى (m³/h)';
+
+    if (bpAnchor.val !== null && bpMode === bpAnchor.mode) {
+      inp.value = bpAnchor.val;
+    } else if (!isNaN(curVal) && curVal > 0) {
+      if (bpAnchor.val === null) bpAnchor = { mode: prevMode, val: curVal };
+      const baseLs = prevMode === 'wsfu' ? wsfuToGpm(curVal, flush) * 0.0630902 : (prevMode === 'ls' ? curVal : curVal / 3.6);
+      if (bpMode === 'wsfu') inp.value = +gpmToWsfu(baseLs / 0.0630902, flush).toFixed(1);
+      else if (bpMode === 'ls') inp.value = +baseLs.toFixed(2);
+      else inp.value = +(baseLs * 3.6).toFixed(2);
+    }
+    if (typeof persistSingleCalcInput === 'function') persistSingleCalcInput(inp);
     calcBooster();
   }));
+
+  document.getElementById('bpWsfu').addEventListener('input', () => {
+    const v = parseFloat(document.getElementById('bpWsfu').value);
+    bpAnchor = { mode: bpMode, val: (!isNaN(v) && v > 0) ? v : null };
+  });
+  document.getElementById('bpFlush').addEventListener('change', () => {
+    if (bpMode === 'wsfu') {
+      const v = parseFloat(document.getElementById('bpWsfu').value);
+      bpAnchor = { mode: 'wsfu', val: (!isNaN(v) && v > 0) ? v : null };
+    } else {
+      bpAnchor = { mode: bpMode, val: null };
+    }
+  });
 
   document.getElementById('btnToggleBpAdv').addEventListener('click', () => {
     const box = document.getElementById('bpAdvBox');
@@ -1116,34 +1191,50 @@
   ['pvZ', 'pvPstart', 'pvPstop'].forEach(id => { document.getElementById(id).addEventListener('input', calcPressureVessel); document.getElementById(id).addEventListener('change', calcPressureVessel); });
 
 
-  /* ---- Calc 7: Hot Water Heater Sizing (ASHRAE Applications Ch.50) ---- */
+  /* ---- Calc 7: Hot Water Heater Sizing (ASPE Table 6-1 / Eng. Waleed / ASHRAE Ch.50) ---- */
   const HW_BLDGS = {
-    apt:    { name: 'سكني / شقق',   df: 0.30, sf: 1.25, lav: 2, sho: 30, tub: 20, ks: 10, dw: 15, ln: 35 },
-    res:    { name: 'فيلا / خاص',   df: 0.30, sf: 0.70, lav: 2, sho: 30, tub: 20, ks: 10, dw: 15, ln: 35 },
-    hotel:  { name: 'فندق',         df: 0.25, sf: 0.80, lav: 6, sho: 30, tub: 20, ks: 10, dw: 15, ln: 35 },
-    hosp:   { name: 'مستشفى',       df: 0.25, sf: 0.60, lav: 6, sho: 30, tub: 10, ks: 10, dw: 15, ln: 35 },
-    office: { name: 'مبنى إداري',   df: 0.30, sf: 2.00, lav: 2, sho: 30, tub: 0,  ks: 10, dw: 15, ln: 0  },
-    school: { name: 'مدرسة',        df: 0.40, sf: 1.00, lav: 1, sho: 30, tub: 0,  ks: 10, dw: 15, ln: 0  },
-    ind:    { name: 'مصنع',         df: 0.40, sf: 1.00, lav: 2, sho: 30, tub: 0,  ks: 10, dw: 15, ln: 35 }
+    apt:    { name: 'سكني / شقق',   df: 0.30, sf: 1.25, lav: 2, lavPub: 4,  sho: 30,  tub: 20, ks: 10, dw: 15, ln: 20, pan: 5,  ss: 20 },
+    res:    { name: 'فيلا / خاص',   df: 0.30, sf: 0.70, lav: 2, lavPub: 0,  sho: 30,  tub: 20, ks: 10, dw: 15, ln: 20, pan: 5,  ss: 15 },
+    office: { name: 'مبنى إداري',   df: 0.30, sf: 2.00, lav: 2, lavPub: 6,  sho: 30,  tub: 20, ks: 20, dw: 0,  ln: 20, pan: 10, ss: 20 },
+    hotel:  { name: 'فندق',         df: 0.25, sf: 0.80, lav: 2, lavPub: 8,  sho: 75,  tub: 20, ks: 30, dw: 50, ln: 28, pan: 10, ss: 30 },
+    hosp:   { name: 'مستشفى',       df: 0.25, sf: 0.60, lav: 2, lavPub: 6,  sho: 75,  tub: 20, ks: 20, dw: 50, ln: 28, pan: 10, ss: 20 },
+    club:   { name: 'نادي اجتماعي', df: 0.30, sf: 0.90, lav: 2, lavPub: 6,  sho: 150, tub: 20, ks: 20, dw: 50, ln: 28, pan: 10, ss: 20 },
+    gym:    { name: 'جيم / رياضي',  df: 0.40, sf: 1.00, lav: 2, lavPub: 8,  sho: 225, tub: 30, ks: 0,  dw: 0,  ln: 0,  pan: 0,  ss: 0  },
+    school: { name: 'مدرسة',        df: 0.40, sf: 1.00, lav: 2, lavPub: 15, sho: 225, tub: 30, ks: 20, dw: 20, ln: 28, pan: 10, ss: 20 },
+    ind:    { name: 'مصنع',         df: 0.40, sf: 1.00, lav: 2, lavPub: 12, sho: 225, tub: 0,  ks: 20, dw: 20, ln: 0,  pan: 0,  ss: 20 },
+    ymca:   { name: 'سكن طلاب',     df: 0.40, sf: 1.00, lav: 2, lavPub: 8,  sho: 225, tub: 0,  ks: 20, dw: 20, ln: 28, pan: 10, ss: 20 }
   };
   const HW_FIX_LIST = [
-    { id: 'lav', label: 'حوض وش (Lavatory)' },
-    { id: 'sho', label: 'شاور (Shower)' },
-    { id: 'tub', label: 'بانيو (Bathtub)' },
-    { id: 'ks',  label: 'حوض مطبخ (Kitchen)' },
-    { id: 'dw',  label: 'غسالة أطباق (DW)' },
-    { id: 'ln',  label: 'غسالة ملابس (Laundry)' }
+    { id: 'lav',    label: 'حوض وش خاص (Private Lav)' },
+    { id: 'lavPub', label: 'حوض وش عام (Public Lav)' },
+    { id: 'sho',    label: 'شاور (Shower)' },
+    { id: 'tub',    label: 'بانيو (Bathtub)' },
+    { id: 'ks',     label: 'حوض مطبخ (Kitchen Sink)' },
+    { id: 'dw',     label: 'غسالة أطباق (Dishwasher)' },
+    { id: 'ln',     label: 'غسالة / حوض غسيل (Laundry)' },
+    { id: 'pan',    label: 'أوفيس / بانتري (Pantry)' },
+    { id: 'ss',     label: 'حوض خدمة (Service Sink)' }
   ];
-  let hwCounts = { lav: 10, sho: 8, tub: 2, ks: 6, dw: 4, ln: 2 };
+  let hwMode = 'storage';
+  let hwCounts = { lav: 1, lavPub: 0, sho: 0, tub: 1, ks: 1, dw: 0, ln: 0, pan: 0, ss: 0 };
   let lastHwSummary = '';
+
+  document.querySelectorAll('[data-hwmode]').forEach(b => b.addEventListener('click', () => {
+    hwMode = b.dataset.hwmode;
+    document.querySelectorAll('[data-hwmode]').forEach(x => x.classList.toggle('active', x.dataset.hwmode === hwMode));
+    const uGrp = document.getElementById('hwUsableGrp');
+    if (uGrp) uGrp.style.display = hwMode === 'central' ? 'block' : 'none';
+    calcHotWater();
+  }));
 
   function renderHwFixtures() {
     const b = HW_BLDGS[document.getElementById('hwBldg').value] || HW_BLDGS.apt;
     const grid = document.getElementById('hwFixGrid');
     grid.innerHTML = HW_FIX_LIST.map(f => {
       const gph = b[f.id] || 0;
+      const lph = Math.round(gph * 3.78541);
       return `<div class="fix-row" style="${gph === 0 ? 'opacity:0.45;' : ''}">
-        <div><strong>${f.label}</strong><div style="font-size:10.5px;color:var(--text-muted);" class="ltr">${gph} GPH</div></div>
+        <div><strong>${f.label}</strong><div style="font-size:10.5px;color:var(--text-muted);" class="ltr">${gph} GPH (${lph} LPH)</div></div>
         <div class="fix-ctrl">
           <button class="fix-btn" data-hwchg="${f.id}|-1">−</button>
           <input type="number" class="fix-num-inp ltr" data-hwinp="${f.id}" value="${hwCounts[f.id] || 0}" min="0" max="999">
@@ -1170,28 +1261,61 @@
 
     const totalGph = HW_FIX_LIST.reduce((acc, f) => acc + (hwCounts[f.id] || 0) * (b[f.id] || 0), 0);
     if (totalGph <= 0) {
-      wrap.innerHTML = `<div class="layer-box" style="text-align:center;color:var(--text-muted);font-size:13px;">أضف أجهزة صحية لحساب سعة السخان المركزي وقدرة التسخين.</div>`;
+      wrap.innerHTML = `<div class="layer-box" style="text-align:center;color:var(--text-muted);font-size:13px;">أضف أجهزة صحية لحساب سعة السخان وقدرة التسخين.</div>`;
       lastHwSummary = ''; return;
     }
+    const totalLph = totalGph * 3.78541;
     const recGph = totalGph * b.df;
     const recLhr = recGph * 3.78541;
-    const netStorGal = recGph * b.sf;
-    const tankGal = netStorGal / usable;
-    const tankL = tankGal * 3.78541;
+    const recLpm = recLhr / 60;
     const dtF = dtC * 1.8;
     const btuHr = 8.33 * recGph * dtF;
     const powerKw = btuHr / 3412.14;
 
-    lastHwSummary = `سخان مركزي (${b.name} · ASHRAE): خزان ${Math.round(tankL)} L (${Math.round(tankGal)} Gal) | استرداد ${Math.round(recLhr)} L/h (${recGph.toFixed(1)} GPH) | قدرة ${powerKw.toFixed(1)} kW (${Math.round(btuHr).toLocaleString()} BTU/h) @ ΔT=${dtC}°C`;
+    // Electrical sizing helper (1-Phase 220V if <= 4.5 kW else 3-Phase 380V)
+    const is3Ph = powerKw > 4.5;
+    const amps = is3Ph ? (powerKw * 1000) / (1.732 * 380) : (powerKw * 1000) / 220;
+    const breakers = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250];
+    const brkA = breakers.find(x => x >= amps * 1.25) || Math.ceil((amps * 1.25) / 50) * 50;
+    const elecStr = `${amps.toFixed(1)} A · قاطع ${brkA}A (${is3Ph ? '3Ph' : '1Ph'})`;
+
+    if (hwMode === 'instant') {
+      const gasSizes = [6, 10, 12, 14, 16, 20, 24, 30];
+      const selGas = gasSizes.find(s => s >= recLpm) || Math.ceil(recLpm / 5) * 5;
+      lastHwSummary = `سخان غاز/فوري (${b.name} · بدون تخزين): تدفق لحظي ${recLpm.toFixed(1)} L/min (${Math.round(recLhr)} L/hr) ← مقاس قياسي ${selGas} L/min | قدرة ${powerKw.toFixed(1)} kW (${(btuHr/1000).toFixed(1)} MBH)`;
+      wrap.innerHTML = `
+        <div class="calc-result">
+          <div style="font-size:12px;color:var(--primary);font-weight:800;">سعة سخان الغاز / الفوري (بدون Storage Factor)</div>
+          <div class="calc-main-val ltr">${selGas} L/min <span style="font-size:14px;font-weight:700;">(الفعلي ${recLpm.toFixed(1)} L/min)</span></div>
+          <div class="calc-sub-grid">
+            <div class="calc-mini"><span>التدفق المستمر (Probable Max)</span><strong class="ltr">${Math.round(recLhr)} L/hr · ${recGph.toFixed(1)} GPH</strong></div>
+            <div class="calc-mini"><span>القدرة الحرارية (ΔT=${dtC}°C)</span><strong class="ltr">${powerKw.toFixed(1)} kW · ${(btuHr/1000).toFixed(1)} MBH</strong></div>
+            <div class="calc-mini"><span>إجمالي الطلب قبل DF</span><strong class="ltr">${totalGph} GPH (${Math.round(totalLph)} LPH)</strong></div>
+            <div class="calc-mini"><span>معامل التزامن (DF)</span><strong class="ltr">${b.df} (بدون تخزين)</strong></div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const netStorGal = recGph * b.sf;
+    const netStorL = netStorGal * 3.78541;
+    const tankGal = hwMode === 'central' ? (netStorGal / usable) : netStorGal;
+    const tankL = tankGal * 3.78541;
+    const stdHeaters = [10, 15, 30, 40, 50, 65, 80, 100, 120, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 4000, 5000];
+    const selL = stdHeaters.find(s => s >= tankL) || (Math.ceil(tankL / 500) * 500);
+    const stdKw = selL <= 30 ? 1.2 : (selL <= 80 ? 1.5 : (selL <= 100 ? 2.0 : Math.max(3, Math.ceil(powerKw))));
+    const modeTitle = hwMode === 'central' ? `سعة الخزان المركزي (استفادة ${Math.round(usable*100)}%)` : 'سعة السخان الكهربائي (ASPE Table 6-1 المباشر)';
+
+    lastHwSummary = `سخان كهرباء (${b.name} · ${hwMode === 'central' ? 'مركزي' : 'ASPE'}): محسوب ${Math.round(tankL)} L (${Math.round(tankGal)} Gal) ← قياسي ${selL} L | استرداد ${Math.round(recLhr)} L/hr | قدرة ${powerKw.toFixed(1)} kW (${elecStr})`;
     wrap.innerHTML = `
       <div class="calc-result">
-        <div style="font-size:12px;color:var(--primary);font-weight:800;">سعة الخزان الفعلية المطلوبة (عند استفادة ${Math.round(usable*100)}%)</div>
-        <div class="calc-main-val ltr">${Math.round(tankL).toLocaleString()} L <span style="font-size:14px;font-weight:700;">(${Math.round(tankGal)} Gal)</span></div>
+        <div style="font-size:12px;color:var(--primary);font-weight:800;">${modeTitle}</div>
+        <div class="calc-main-val ltr">${Math.round(tankL).toLocaleString()} L <span style="font-size:14px;font-weight:700;">← قياسي ${selL.toLocaleString()} L (${Math.round(tankGal)} Gal)</span></div>
         <div class="calc-sub-grid">
-          <div class="calc-mini"><span>معدل الاسترداد (Recovery)</span><strong class="ltr">${Math.round(recLhr)} L/hr · ${recGph.toFixed(1)} GPH</strong></div>
-          <div class="calc-mini"><span>قدرة التسخين (ΔT=${dtC}°C)</span><strong class="ltr">${powerKw.toFixed(1)} kW · ${(btuHr/1000).toFixed(1)} MBH</strong></div>
-          <div class="calc-mini"><span>إجمالي الطلب المحتمل</span><strong class="ltr">${totalGph} GPH (DF ${b.df})</strong></div>
-          <div class="calc-mini"><span>التخزين الصافي (Net)</span><strong class="ltr">${Math.round(netStorGal * 3.78541)} L · ${Math.round(netStorGal)} Gal</strong></div>
+          <div class="calc-mini"><span>معدل الاسترداد (HWRT)</span><strong class="ltr">${Math.round(recLhr)} L/hr · ${recGph.toFixed(1)} GPH</strong></div>
+          <div class="calc-mini"><span>قدرة التسخين (ΔT=${dtC}°C)</span><strong class="ltr">${powerKw.toFixed(1)} kW${selL <= 100 ? ` (كتالوج ${stdKw} kW)` : ''}</strong></div>
+          <div class="calc-mini"><span>الأمبير والقاطع المقترح</span><strong class="ltr">${elecStr}</strong></div>
+          <div class="calc-mini"><span>المعاملات (DF · SF)</span><strong class="ltr">DF ${b.df} · SF ${b.sf} (${Math.round(totalLph)} LPH)</strong></div>
         </div>
       </div>`;
   }
@@ -1681,15 +1805,16 @@
   let drTab = 'dfu';
   let lastDrainSummary = '';
   const DFU_FIX = [
-    { id: 'wc', label: 'قاعدة WC', priv: 3, pub: 4, isWc: true },
-    { id: 'lav', label: 'حوض وش (Lavatory)', priv: 1, pub: 1 },
-    { id: 'sho', label: 'شاور (Shower)', priv: 2, pub: 2 },
-    { id: 'tub', label: 'بانيو (Bathtub)', priv: 2, pub: 2 },
-    { id: 'ks', label: 'حوض مطبخ (Kitchen)', priv: 2, pub: 2 },
-    { id: 'wm', label: 'غسالة (DW / WM)', priv: 2, pub: 2 },
-    { id: 'fd', label: 'بيبة أرضية (Floor Drain)', priv: 2, pub: 2 },
-    { id: 'ur', label: 'مبولة (Urinal)', priv: 4, pub: 4 }
+    { id: 'wc',  label: 'قاعدة WC', sys: 'soil', priv: 3, pub: 4 },
+    { id: 'ur',  label: 'مبولة (Urinal)', sys: 'soil', priv: 2, pub: 4 },
+    { id: 'lav', label: 'حوض وش (Lavatory)', sys: 'waste', priv: 1, pub: 1 },
+    { id: 'sho', label: 'شاور (Shower)', sys: 'waste', priv: 2, pub: 2 },
+    { id: 'tub', label: 'بانيو (Bathtub)', sys: 'waste', priv: 2, pub: 2 },
+    { id: 'ks',  label: 'حوض مطبخ (Kitchen)', sys: 'waste', priv: 2, pub: 2 },
+    { id: 'wm',  label: 'غسالة (DW / WM)', sys: 'waste', priv: 2, pub: 2 },
+    { id: 'fd',  label: 'بيبة أرضية (Floor Drain)', sys: 'waste', priv: 2, pub: 2 }
   ];
+  let drSys = 'combined';
   let dfuCounts = { wc: 2, lav: 2, sho: 2, tub: 0, ks: 1, wm: 1, fd: 2, ur: 0 };
 
   const IPC_DRAIN_BLDG = [
@@ -1725,8 +1850,10 @@
     const grid = document.getElementById('drFixGrid');
     grid.innerHTML = DFU_FIX.map(f => {
       const dfu = occ === 'pub' ? f.pub : f.priv;
-      return `<div class="fix-row">
-        <div><strong>${f.label}</strong><div style="font-size:10.5px;color:var(--text-muted);" class="ltr">${dfu} DFU</div></div>
+      const inSys = drSys === 'combined' || drSys === f.sys;
+      const sysBadge = f.sys === 'soil' ? 'Soil' : 'Waste';
+      return `<div class="fix-row" style="${inSys ? '' : 'opacity:0.42;'}">
+        <div><strong>${f.label}</strong><div style="font-size:10.5px;color:var(--text-muted);" class="ltr">${dfu} DFU · ${sysBadge}</div></div>
         <div class="fix-ctrl">
           <button class="fix-btn" data-dchg="${f.id}|-1">−</button>
           <input type="number" class="fix-num-inp ltr" data-dinp="${f.id}" value="${dfuCounts[f.id] || 0}" min="0" max="999">
@@ -1734,6 +1861,11 @@
         </div>
       </div>`;
     }).join('');
+    const soilDfu = DFU_FIX.filter(f => f.sys === 'soil').reduce((a, f) => a + (dfuCounts[f.id] || 0) * (occ === 'pub' ? f.pub : f.priv), 0);
+    const wasteDfu = DFU_FIX.filter(f => f.sys === 'waste').reduce((a, f) => a + (dfuCounts[f.id] || 0) * (occ === 'pub' ? f.pub : f.priv), 0);
+    const totEl = document.getElementById('drSysTotals');
+    if (totEl) totEl.textContent = `عمل Soil: ${soilDfu} DFU · صرف خفيف Waste: ${wasteDfu} DFU · إجمالي: ${soilDfu + wasteDfu} DFU`;
+
     grid.querySelectorAll('[data-dchg]').forEach(b => b.addEventListener('click', () => {
       const [fid, d] = b.dataset.dchg.split('|');
       dfuCounts[fid] = Math.max(0, (dfuCounts[fid] || 0) + Number(d));
@@ -1744,6 +1876,11 @@
       renderDfuFixtures(); calcDrainage(); persistFixtureCounts(); setTimeout(updateCalcStickyBar, 30);
     }));
   }
+  document.querySelectorAll('[data-drsys]').forEach(b => b.addEventListener('click', () => {
+    drSys = b.dataset.drsys;
+    document.querySelectorAll('[data-drsys]').forEach(x => x.classList.toggle('active', x.dataset.drsys === drSys));
+    renderDfuFixtures(); calcDrainage();
+  }));
 
   document.querySelectorAll('[data-drtab]').forEach(b => b.addEventListener('click', () => {
     drTab = b.dataset.drtab;
@@ -1766,13 +1903,15 @@
       const occ = document.getElementById('drOcc').value;
       const slope = document.getElementById('drSlope').value;
       const stCol = document.getElementById('drStories').value;
-      const totalDfu = DFU_FIX.reduce((a, f) => a + (dfuCounts[f.id] || 0) * (occ === 'pub' ? f.pub : f.priv), 0);
-      const hasWc = (dfuCounts.wc || 0) > 0;
+      const activeFix = DFU_FIX.filter(f => drSys === 'combined' || drSys === f.sys);
+      const totalDfu = activeFix.reduce((a, f) => a + (dfuCounts[f.id] || 0) * (occ === 'pub' ? f.pub : f.priv), 0);
+      const hasWc = (drSys !== 'waste') && ((dfuCounts.wc || 0) > 0);
+      const sysLbl = drSys === 'soil' ? 'خط عمل (Soil)' : (drSys === 'waste' ? 'صرف خفيف (Waste)' : 'مدمج (Soil+Waste)');
       if (totalDfu <= 0) {
-        wrap.innerHTML = `<div class="layer-box" style="text-align:center;color:var(--text-muted);font-size:13px;">أضف أجهزة صحية لحساب مقاس مواسير الصرف بالـ DFU.</div>`;
+        wrap.innerHTML = `<div class="layer-box" style="text-align:center;color:var(--text-muted);font-size:13px;">أضف أجهزة تابعة لـ ${sysLbl} لحساب مقاس المواسير بالـ DFU.</div>`;
         lastDrainSummary = ''; return;
       }
-      const minIn = hasWc ? 3 : 1.5;
+      const minIn = hasWc ? 4 : 2;
       const br = IPC_DRAIN_BR_ST.find(x => x.in >= minIn && x.br >= totalDfu);
       const stRaw = IPC_DRAIN_BR_ST.find(x => x.in >= minIn && x[stCol] >= totalDfu);
       const bdRaw = IPC_DRAIN_BLDG.find(x => x.in >= minIn && x[slope] >= totalDfu);
@@ -1780,21 +1919,26 @@
       const st = IPC_DRAIN_BR_ST.find(x => x.in >= effMinDown && x[stCol] >= totalDfu);
       const bd = IPC_DRAIN_BLDG.find(x => x.in >= effMinDown && x[slope] >= totalDfu);
       const nonReduce = (br && stRaw && stRaw.in < br.in) || (br && bdRaw && bdRaw.in < br.in);
-      const fmt = (x) => x ? `Ø ${x.in}" (${x.mm}mm)` : 'أكبر من الجدول';
-      lastDrainSummary = `صرف صحي IPC (${totalDfu} DFU${hasWc ? ' · يشمل WC' : ''}): فرع أفقي ${fmt(br)} | عمود رأسي ${fmt(st)} | خط رئيسي ${fmt(bd)}`;
+      const fmt = (x) => x ? `Ø ${x.in}" (${x.in === 4 ? 110 : (x.in === 6 ? 160 : x.mm)}mm)` : 'أكبر من الجدول';
+      const ventIn = st ? Math.max(2, Math.ceil((st.in / 2) * 2) / 2) : 2;
+      const ventMm = ventIn <= 2 ? 50 : (ventIn <= 3 ? 75 : (ventIn <= 4 ? 110 : Math.round(ventIn * 25.4)));
+      const ventMode = stCol === 'le3' ? 'Stack Vent (فوق العمود كافي غالباً)' : 'Vent Stack موازي إلزامي';
+      const coDist = (bd && bd.in <= 4) ? 'كل 15م عملي (22.8–30م كود)' : 'كل 30م + قاعدة العمود';
+      lastDrainSummary = `صرف صحي ${sysLbl} (${totalDfu} DFU${hasWc ? ' · يشمل WC' : ''}): فرع ${fmt(br)} | عمود ${fmt(st)} | رئيسي ${fmt(bd)} | تهوية Ø${ventIn}" (${ventMm}mm)`;
       wrap.innerHTML = `
         <div class="calc-result">
-          <div style="font-size:12px;color:var(--primary);font-weight:800;">مقاسات مواسير الصرف الصحي (${totalDfu} DFU · IPC 710.1)</div>
+          <div style="font-size:12px;color:var(--primary);font-weight:800;">مقاسات ${sysLbl} (${totalDfu} DFU · IPC 710.1)</div>
           <div class="calc-main-val ltr" style="font-size:20px;">رئيسي: ${fmt(bd)} · عمود: ${fmt(st)}</div>
           ${nonReduce ? `<div style="font-size:11.5px;color:var(--accent);margin-top:4px;font-weight:800;">⚠️ قاعدة IPC 704.2: تم توحيد قطر العمود/الرئيسي إلى ${fmt(br)} لمنع تصغير القطر في اتجاه الجريان.</div>` : ''}
-          ${hasWc ? `<div style="font-size:11.5px;color:var(--primary);margin-top:4px;font-weight:700;">ℹ️ تم تطبيق شرط IPC: أي خط يخدم قاعدة WC لا يقل عن Ø3" (75mm) — وشائعاً في مصر Ø4" (110mm).</div>` : ''}
+          ${hasWc ? `<div style="font-size:11.5px;color:var(--primary);margin-top:4px;font-weight:700;">ℹ️ قاعدة السوق المصري والكود: أي خط يخدم قاعدة WC لا يقل عن Ø4" (110mm) حتى لو قاعدة واحدة.</div>` : ''}
           <div class="calc-sub-grid">
             <div class="calc-mini"><span>فرع أفقي (Fixture Branch)</span><strong class="ltr">${fmt(br)}</strong></div>
             <div class="calc-mini"><span>العمود الرأسي (Stack)</span><strong class="ltr">${fmt(st)}</strong></div>
             <div class="calc-mini"><span>الخط الرئيسي (Building Drain)</span><strong class="ltr">${fmt(bd)}</strong></div>
-            <div class="calc-mini"><span>إجمالي الـ DFU</span><strong class="ltr">${totalDfu} DFU</strong></div>
+            <div class="calc-mini"><span>عمود التهوية (Vent · IPC 906)</span><strong class="ltr">Ø ${ventIn}" (${ventMm}mm)</strong><div style="font-size:10px;color:var(--text-muted);margin-top:2px;">${ventMode}</div></div>
             <div class="calc-mini"><span>الميل القياسي (IPC 704.1)</span><strong class="ltr">${bd.in <= 2.5 ? '2% (2 cm/m)' : bd.in <= 6 ? '1% (1 cm/m)' : '0.5% (0.5 cm/m)'}</strong></div>
-            <div class="calc-mini"><span>تحاميل UPVC (أفقي / رأسي · تيش)</span><strong class="ltr">${bd.in <= 2 ? '105/210cm · Ø10' : bd.in <= 3 ? '135/270cm · Ø13' : bd.in <= 4 ? '150/300cm · Ø16' : bd.in <= 6 ? '180/360cm · Ø16' : '215/360cm · Ø16'}</strong></div>
+            <div class="calc-mini"><span>طبة التسليك (Cleanout · IPC 708)</span><strong style="font-size:12px;">${coDist}</strong></div>
+            <div class="calc-mini" style="grid-column:1/-1;"><span>تحاميل UPVC (أفقي / رأسي · تيش) · قاعدة 10D</span><strong class="ltr">${bd.in <= 2 ? '105/210cm · Ø10' : bd.in <= 3 ? '135/270cm · Ø13' : bd.in <= 4 ? '150/300cm · Ø16' : bd.in <= 6 ? '180/360cm · Ø16' : '215/360cm · Ø16'}</strong></div>
           </div>
         </div>`;
       return;
@@ -3404,7 +3548,43 @@
     calcOutlets();
   });
 
-  ['outFlow','outUnit','outQty','outSqWay','outSlotLen','outSlotW','outBarLen','outRegDef','outDiscModel','outLouverMode','outBirdScreen','outMaxNc','outTargetThrow'].forEach(id => {
+  let prevOutUnit = (document.getElementById('outUnit') && document.getElementById('outUnit').value) || 'cfm';
+  let outFlowAnchor = { unit: prevOutUnit, val: null };
+  const outFlowEl = document.getElementById('outFlow');
+  const outUnitEl = document.getElementById('outUnit');
+  if (outFlowEl) {
+    const onFlow = () => {
+      const v = parseFloat(outFlowEl.value);
+      const u = (outUnitEl && outUnitEl.value) || 'cfm';
+      outFlowAnchor = { unit: u, val: (!isNaN(v) && v > 0) ? v : null };
+      outOverrideIdx = null;
+      calcOutlets();
+    };
+    outFlowEl.addEventListener('input', onFlow);
+    outFlowEl.addEventListener('change', onFlow);
+  }
+  if (outUnitEl) {
+    outUnitEl.addEventListener('change', () => {
+      const newUnit = outUnitEl.value || 'cfm';
+      if (newUnit !== prevOutUnit && outFlowEl) {
+        const curVal = parseFloat(outFlowEl.value);
+        if (outFlowAnchor.val !== null && newUnit === outFlowAnchor.unit) {
+          outFlowEl.value = outFlowAnchor.val;
+        } else if (!isNaN(curVal) && curVal > 0) {
+          if (outFlowAnchor.val === null) outFlowAnchor = { unit: prevOutUnit, val: curVal };
+          const cfm = prevOutUnit === 'cfm' ? curVal : (prevOutUnit === 'ls' ? curVal * 2.11888 : curVal / 1.69901);
+          if (newUnit === 'cfm') outFlowEl.value = Math.round(cfm);
+          else if (newUnit === 'ls') outFlowEl.value = Math.round(cfm / 2.11888);
+          else outFlowEl.value = Math.round(cfm * 1.69901);
+        }
+        prevOutUnit = newUnit;
+        if (typeof persistSingleCalcInput === 'function') persistSingleCalcInput(outFlowEl);
+      }
+      outOverrideIdx = null;
+      calcOutlets();
+    });
+  }
+  ['outQty','outSqWay','outSlotLen','outSlotW','outBarLen','outRegDef','outDiscModel','outLouverMode','outBirdScreen','outMaxNc','outTargetThrow'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('input', () => { outOverrideIdx = null; calcOutlets(); });
@@ -3548,6 +3728,9 @@
         applyVrpPreset(); applyExhPreset(); calcVent();
       }
       if (activePane.id === 'calc-water') { waterOverrideIdx = null; }
+      if (activePane.id === 'calc-booster') { bpAnchor = { mode: bpMode, val: null }; }
+      if (activePane.id === 'calc-chw') { chwAnchor = { mode: chwMode, val: null }; }
+      if (activePane.id === 'calc-outlets') { prevOutUnit = (document.getElementById('outUnit') && document.getElementById('outUnit').value) || 'cfm'; outFlowAnchor = { unit: prevOutUnit, val: null }; }
       if (activePane.id === 'calc-outlets') {
         outOverrideIdx = null;
         syncOutletTypeUi();

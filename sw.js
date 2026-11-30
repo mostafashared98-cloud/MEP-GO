@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mep-field-companion-v3.1.1';
+const CACHE_NAME = 'mep-field-companion-v3.1.3';
 const ASSETS = [
   './',
   './index.html',

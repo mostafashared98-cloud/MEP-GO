@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MEP Field Companion — دليل مهندس الميكانيكا أوفلاين (V3.1.1)</title>
+<title>MEP Field Companion — دليل مهندس الميكانيكا أوفلاين (V3.1.3)</title>
 <meta name="theme-color" content="#0f766e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./styles.css?v=3.1.1">
+<link rel="stylesheet" href="./styles.css?v=3.1.3">
 </head>
 <body>
 
@@ -21,7 +21,7 @@
     <div class="brand-logo">MEP</div>
     <div>
       <div class="brand-title">MEP Field Companion</div>
-      <div class="brand-sub">أوفلاين 100% · V3.1.1 PWA</div>
+      <div class="brand-sub">أوفلاين 100% · V3.1.3 PWA</div>
     </div>
   </div>
   <div class="top-actions">
@@ -481,23 +481,31 @@
       <div class="disclaimer">تقدير استرشادي سريع فقط (Rule of Thumb) — التصميم النهائي يتم عبر HAP / CLTD.</div>
     </div>
 
-    <!-- Calc 7: Hot Water Heater Sizing (ASHRAE Ch.50) -->
+    <!-- Calc 7: Hot Water Heater Sizing (ASPE Table 6-1 / ASHRAE Ch.50) -->
     <div class="card calc-pane" id="calc-hotwater" style="display:none;">
       <div class="calc-head">
-        <h3>🔥 سخان المياه المركزي (ASHRAE)</h3>
+        <h3>🔥 سخانات المياه (ASPE 6-1)</h3>
         <button class="fav-star" data-favcalc="hotwater" title="إضافة للمفضلة">☆</button>
+      </div>
+      <div class="seg-control" style="margin-bottom:10px;">
+        <button class="seg-btn active" data-hwmode="storage">⚡ كهرباء (ASPE)</button>
+        <button class="seg-btn" data-hwmode="central">🏢 مركزي (Usable%)</button>
+        <button class="seg-btn" data-hwmode="instant">🔥 غاز / فوري</button>
       </div>
       <div class="grid-2">
         <div class="form-group">
-          <label>نوع المبنى (ASHRAE Ch.50)</label>
+          <label>نوع المبنى (ASPE Table 6-1)</label>
           <select id="hwBldg" class="form-control">
             <option value="apt">سكني / شقق (DF 0.30 · SF 1.25)</option>
             <option value="res">فيلا / سكن خاص (DF 0.30 · SF 0.70)</option>
+            <option value="office">مبنى إداري / مكاتب (DF 0.30 · SF 2.00)</option>
             <option value="hotel">فندق (DF 0.25 · SF 0.80)</option>
             <option value="hosp">مستشفى (DF 0.25 · SF 0.60)</option>
-            <option value="office">مبنى إداري (DF 0.30 · SF 2.00)</option>
+            <option value="club">نادي اجتماعي (DF 0.30 · SF 0.90)</option>
+            <option value="gym">جيم / صالة ألعاب (DF 0.40 · SF 1.00)</option>
             <option value="school">مدرسة (DF 0.40 · SF 1.00)</option>
-            <option value="ind">مصنع (DF 0.40 · SF 1.00)</option>
+            <option value="ind">مصنع / منشأة صناعية (DF 0.40 · SF 1.00)</option>
+            <option value="ymca">سكن شباب / طلاب (DF 0.40 · SF 1.00)</option>
           </select>
         </div>
         <div class="form-group">
@@ -506,7 +514,7 @@
         </div>
       </div>
       <div class="grid-2">
-        <div class="form-group">
+        <div class="form-group" id="hwUsableGrp" style="display:none;">
           <label>نسبة الاستفادة من الخزان (%)</label>
           <input type="number" id="hwUsable" class="form-control ltr" value="75" min="50" max="95" step="5">
         </div>
@@ -520,7 +528,7 @@
         <button class="btn btn-soft btn-sm" id="btnCopyHw">📋 نسخ النتيجة</button>
         <button class="btn btn-outline btn-sm" id="btnSaveHw">💾 حفظ في مشروع</button>
       </div>
-      <div class="disclaimer">الحساب طبقاً لـ ASHRAE Applications Ch.50 (احتمال الذروة + سعة التخزين الفعلية عند معامل الاستفادة). لا يُستخدم التدفق المستمر (GPH/60) في مقاس المواسير.</div>
+      <div class="disclaimer">الحساب طبقاً لـ ASPE Table 6-1 (م. وليد محمد / ASHRAE Ch.50). في وضع «كهرباء ASPE» تُحسب السعة مباشرة (ΣLPH × DF × SF) وتُقترح أقرب سعة قياسية (Ariston / مركزي)، وفي «غاز/فوري» يُحسب التدفق اللحظي بدون خزان.</div>
     </div>
 
     <!-- Calc 8: Storm Water Sizing (IPC 2021) -->
@@ -825,14 +833,20 @@
           <div class="form-group">
             <label>ارتفاع العمود (Stack)</label>
             <select id="drStories" class="form-control">
-              <option value="le3">≤ 3 أدوار (Branch Intervals)</option>
-              <option value="gt3" selected>&gt; 3 أدوار (مباني متعددة)</option>
+              <option value="le3">حتى 3 أدوار (1 – 3 أدوار)</option>
+              <option value="gt3" selected>أكثر من 3 أدوار (4 أدوار فأكثر)</option>
             </select>
           </div>
           <div class="form-group" style="display:flex;align-items:flex-end;">
             <button class="btn btn-outline btn-sm" id="btnResetDfu" style="width:100%;">🔄 تصفير الأجهزة</button>
           </div>
         </div>
+        <div class="seg-control" style="margin-bottom:6px;">
+          <button class="seg-btn active" data-drsys="combined">مدمج (Soil+Waste)</button>
+          <button class="seg-btn" data-drsys="soil">عمل فقط (Soil)</button>
+          <button class="seg-btn" data-drsys="waste">صرف خفيف (Waste)</button>
+        </div>
+        <div id="drSysTotals" style="font-size:11.5px;color:var(--primary);font-weight:700;margin-bottom:8px;text-align:center;"></div>
         <div class="fix-grid" id="drFixGrid"></div>
       </div>
 
@@ -1526,8 +1540,8 @@
 <!-- DEDICATED A4 PRINT SHEET -->
 <div id="printSheet" aria-hidden="true"></div>
 
-<script src="./data-seed.js?v=3.1.1"></script>
-<script src="./app-core.js?v=3.1.1"></script>
-<script src="./app-calcs.js?v=3.1.1"></script>
+<script src="./data-seed.js?v=3.1.3"></script>
+<script src="./app-core.js?v=3.1.3"></script>
+<script src="./app-calcs.js?v=3.1.3"></script>
 </body>
 </html>
