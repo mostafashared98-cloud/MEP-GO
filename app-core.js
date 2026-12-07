@@ -346,7 +346,7 @@
     const end = new Date(start.getTime() + 10 * 60 * 1000);
     const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
     const ics = [
-      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MEP Field Companion//AR',
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MEP Go by Tefa//AR',
       'BEGIN:VEVENT', 'UID:mep-' + Date.now() + '@fieldcompanion',
       'DTSTAMP:' + fmt(new Date()), 'DTSTART:' + fmt(start), 'DTEND:' + fmt(end),
       'SUMMARY:⏱️ انتهاء ' + title,
@@ -531,8 +531,8 @@
     const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
     const res = await shareOrDownloadFile(
       blob, filename, 'application/json',
-      'نسخة احتياطية — MEP Field Companion',
-      'ملف النسخة الاحتياطية لبيانات ومشاريع MEP Field Companion',
+      'نسخة احتياطية — MEP Go — by Tefa',
+      'ملف النسخة الاحتياطية لبيانات ومشاريع MEP Go — by Tefa',
       preferShare
     );
     if (res !== 'cancelled') {
@@ -732,7 +732,7 @@
     // Row 1: Title Banner (merged A1:H1)
     rows.push(`<row r="1" ht="28" customHeight="1">${cellStr('A1', title, 1)}</row>`);
     // Row 2: Subtitle / Date / Standard (merged A2:H2)
-    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  المرجع: ASHRAE / SMACNA  |  عدد المقاطع: ${items.length}  |  MEP Field Companion V3.0.2`, 2)}</row>`);
+    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  المرجع: ASHRAE / SMACNA  |  عدد المقاطع: ${items.length}  |  MEP Go — by Tefa V3.2.1`, 2)}</row>`);
     // Row 3: Blank spacer
     rows.push(`<row r="3" ht="8" customHeight="1"/>`);
     // Row 4: Table Header
@@ -873,6 +873,138 @@
     ]);
   }
 
+
+  function buildHangersMtoXlsxBytes(items, meta) {
+    const title = (meta && meta.title) || 'حصر ومشتريات التحاميل والمثبّتات (Hangers PR / MTO)';
+    const dateStr = (meta && meta.date) || new Date().toISOString().slice(0, 10);
+    const subInfo = (meta && meta.subtitle) || 'MEP Go — by Tefa V3.2.1';
+    const cellStr = (ref, val, s) => `<c r="${ref}" t="inlineStr" s="${s}"><is><t>${xmlEsc(val)}</t></is></c>`;
+    const cellNum = (ref, val, s) => `<c r="${ref}" s="${s}"><v>${Number(val).toFixed(2)}</v></c>`;
+    const cellInt = (ref, val, s) => `<c r="${ref}" s="${s}"><v>${Math.round(Number(val))}</v></c>`;
+
+    const rows = [];
+    rows.push(`<row r="1" ht="28" customHeight="1">${cellStr('A1', title, 1)}</row>`);
+    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  ${subInfo}  |  MEP Go — by Tefa V3.2.1`, 2)}</row>`);
+    rows.push(`<row r="3" ht="8" customHeight="1"/>`);
+
+    const headers = ['م', 'البند / الخامة (Item)', 'المواصفة والمقاس (Spec)', 'الوحدة (Unit)', 'الكمية (Qty)', 'ملاحظات تنفيذية (Notes)'];
+    const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
+    rows.push(`<row r="4" ht="24" customHeight="1">${headers.map((h, idx) => cellStr(cols[idx] + '4', h, 3)).join('')}</row>`);
+
+    items.forEach((it, idx) => {
+      const r = 5 + idx;
+      const isAlt = idx % 2 === 1;
+      const sText = isAlt ? 5 : 4;
+      const sNum = isAlt ? 7 : 6;
+      const isIntQty = Number.isInteger(Number(it.qty));
+      rows.push(`<row r="${r}" ht="21" customHeight="1">` +
+        cellInt('A' + r, idx + 1, sText) +
+        cellStr('B' + r, it.item, sText) +
+        cellStr('C' + r, it.spec, sText) +
+        cellStr('D' + r, it.unit, sText) +
+        (isIntQty ? cellInt('E' + r, it.qty, sNum) : cellNum('E' + r, it.qty, sNum)) +
+        cellStr('F' + r, it.note || '', sText) +
+        `</row>`);
+    });
+
+    const totRow = 5 + items.length;
+    rows.push(`<row r="${totRow}" ht="24" customHeight="1">` +
+      cellStr('A' + totRow, `إجمالي بنود طلب الشراء (${items.length} بنود PR) — جاهز للمشتريات والتسعير`, 8) +
+      `<c r="B${totRow}" s="8"/><c r="C${totRow}" s="8"/><c r="D${totRow}" s="8"/><c r="E${totRow}" s="8"/><c r="F${totRow}" s="8"/>` +
+      `</row>`);
+
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView tabSelected="1" rightToLeft="1" workbookViewId="0"/></sheetViews>
+  <sheetFormatPr defaultRowHeight="20"/>
+  <cols>
+    <col min="1" max="1" width="6" customWidth="1"/>
+    <col min="2" max="2" width="26" customWidth="1"/>
+    <col min="3" max="3" width="32" customWidth="1"/>
+    <col min="4" max="4" width="12" customWidth="1"/>
+    <col min="5" max="5" width="14" customWidth="1"/>
+    <col min="6" max="6" width="38" customWidth="1"/>
+  </cols>
+  <sheetData>${rows.join('')}</sheetData>
+  <mergeCells count="3">
+    <mergeCell ref="A1:F1"/>
+    <mergeCell ref="A2:F2"/>
+    <mergeCell ref="A${totRow}:F${totRow}"/>
+  </mergeCells>
+</worksheet>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="5">
+    <font><sz val="11"/><name val="Calibri"/></font>
+    <font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><sz val="10"/><color rgb="FF334155"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F766E"/><name val="Calibri"/></font>
+  </fonts>
+  <fills count="6">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE6F4F2"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFCBD5E1"/></left>
+      <right style="thin"><color rgb="FFCBD5E1"/></right>
+      <top style="thin"><color rgb="FFCBD5E1"/></top>
+      <bottom style="thin"><color rgb="FFCBD5E1"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="9">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="2" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="2" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="Hangers_PR_MTO" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+    const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+    return buildZipStore([
+      { name: '[Content_Types].xml', content: contentTypes },
+      { name: '_rels/.rels', content: rootRels },
+      { name: 'xl/workbook.xml', content: workbookXml },
+      { name: 'xl/_rels/workbook.xml.rels', content: wbRels },
+      { name: 'xl/styles.xml', content: stylesXml },
+      { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
+    ]);
+  }
+
   /* ---- Dedicated A4 PDF Print Sheet Engine ---- */
   function triggerA4Print(reportTitle, bodyHtml) {
     const sheet = document.getElementById('printSheet');
@@ -903,7 +1035,7 @@
     const htmlBody = `
       <div class="ps-header">
         <div>
-          <div class="ps-brand">MEP FIELD COMPANION · TECHNICAL REPORT</div>
+          <div class="ps-brand">MEP GO — BY TEFA · TECHNICAL REPORT</div>
           <div class="ps-title">تقرير مشروع: ${esc(proj.name)}</div>
         </div>
         <div class="ps-meta">
@@ -920,7 +1052,7 @@
       <div class="ps-section"><div class="ps-sec-title">✅ جلسات الفحص والاختبارات الميدانية (${proj.savedTests.length})</div>${testsHtml}</div>
       ${notesSection}
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Field Companion (V3.0.2)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.1.1)</span>
         <span>حسابات وملاحظات ميدانية للمراجعة الهندسية</span>
       </div>`;
     triggerA4Print(`MEP_Project_${proj.name}_${today}`, htmlBody);
@@ -948,7 +1080,7 @@
     const htmlBody = `
       <div class="ps-header">
         <div>
-          <div class="ps-brand">MEP FIELD COMPANION · EXPERIENCE ARCHIVE</div>
+          <div class="ps-brand">MEP GO — BY TEFA · EXPERIENCE ARCHIVE</div>
           <div class="ps-title">أرشيف الخبرات والمواقف الميدانية</div>
         </div>
         <div class="ps-meta">
@@ -958,11 +1090,58 @@
       </div>
       ${cardsHtml}
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Field Companion (V3.0.2)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.1.1)</span>
         <span>سجل خبرات هندسية شخصية</span>
       </div>`;
     triggerA4Print(`MEP_Experience_Archive_${today}`, htmlBody);
   }
+
+  function printTestCertificatePdf(t, reportText, loc, timerInfo) {
+    const today = new Date().toISOString().slice(0, 10);
+    const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    const lines = String(reportText || '').split('\n').filter(l => l.trim() && !l.trim().startsWith('*تقرير'));
+    const rowsHtml = lines.map(l => {
+      const idx = l.indexOf(':');
+      if (idx > 0 && idx < 40) {
+        return `<tr><td style="width:36%;font-weight:700;background:#f8fafc;">${esc(l.slice(0, idx).trim())}</td><td>${esc(l.slice(idx + 1).trim())}</td></tr>`;
+      }
+      return `<tr><td colspan="2">${esc(l.trim())}</td></tr>`;
+    }).join('');
+    const htmlBody = `
+      <div class="ps-header">
+        <div>
+          <div class="ps-brand">MEP GO — BY TEFA · SITE TEST CERTIFICATE</div>
+          <div class="ps-title">محضر اختبار موقع: ${esc(t.title)}</div>
+        </div>
+        <div class="ps-meta">
+          <div>التاريخ: ${today} · ${nowTime}</div>
+          <div>المشروع / المنطقة: ${esc(loc || 'غير محدد')}</div>
+          ${timerInfo ? `<div>المؤقت: ${esc(timerInfo)}</div>` : ''}
+        </div>
+      </div>
+      <div class="ps-section">
+        <div class="ps-sec-title">📋 بيانات وقراءات الاختبار الميداني</div>
+        <table class="ps-table">
+          <thead><tr><th>البند</th><th>القيمة / القراءة والنتيجة</th></tr></thead>
+          <tbody>${rowsHtml || `<tr><td colspan="2">${esc(t.summary || '')}</td></tr>`}</tbody>
+        </table>
+      </div>
+      <div class="ps-section" style="margin-top:24px;">
+        <div class="ps-sec-title">✍️ الاعتماد والتوقيعات (Sign-Off)</div>
+        <table class="ps-table">
+          <thead><tr><th style="width:33%;">مهندس التنفيذ / المقاول</th><th style="width:33%;">مهندس الجودة (QA/QC)</th><th style="width:34%;">استشاري المشروع</th></tr></thead>
+          <tbody>
+            <tr style="height:64px;"><td>الاسم:<br><br>التوقيع:</td><td>الاسم:<br><br>التوقيع:</td><td>الاسم:<br><br>التوقيع:</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="ps-footer">
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.1)</span>
+        <span>${today}</span>
+      </div>`;
+    triggerA4Print(`MEP_Test_Certificate_${t.title}_${today}`, htmlBody);
+  }
+
   function getApproxSizeKB() {
     try { return (new Blob([JSON.stringify(state)]).size / 1024).toFixed(1); }
     catch (e) { return (JSON.stringify(state).length / 1024).toFixed(1); }
@@ -970,196 +1149,74 @@
 
   /* ==================== SVG DIAGRAMS ==================== */
   function getPlumbingWallSvg() {
-    return `<svg viewBox="0 0 560 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="رسم مناسيب السباكة القياسية">
-      <rect x="0" y="0" width="560" height="290" rx="10" fill="var(--surface-2)"/>
-      <line x1="16" y1="252" x2="544" y2="252" stroke="var(--text)" stroke-width="2.5"/>
-      <text x="538" y="272" text-anchor="end" font-size="12" font-weight="800" fill="var(--text)">وش التشطيب ±0.00 FFL</text>
-      <line x1="16" y1="158" x2="544" y2="158" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="6,4"/>
-      <text x="22" y="150" font-size="11.5" font-weight="800" fill="var(--accent)">الشرب المعماري +1.00m</text>
-      <rect x="34" y="20" width="124" height="232" fill="none" stroke="var(--border)" stroke-dasharray="3,3"/>
-      <line x1="96" y1="44" x2="96" y2="57" stroke="var(--primary)" stroke-width="3"/>
-      <ellipse cx="96" cy="60" rx="19" ry="5" fill="var(--primary)"/>
-      <text x="96" y="36" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--primary)">رين شاور 210–220</text>
-      <circle cx="88" cy="150" r="5.5" fill="var(--danger)"/>
-      <circle cx="104" cy="150" r="5.5" fill="var(--info)"/>
-      <text x="96" y="137" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">شاور 100–110</text>
-      <rect x="192" y="188" width="74" height="27" rx="8" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
-      <circle cx="216" cy="216" r="4" fill="var(--accent)"/>
-      <circle cx="242" cy="216" r="4" fill="var(--accent)"/>
-      <text x="229" y="180" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--text)">قاعدة 41–42</text>
-      <text x="229" y="236" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent)">مسامير 32–35</text>
-      <circle cx="294" cy="194" r="5.5" fill="var(--primary)"/>
-      <text x="294" y="180" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">شطاف 60</text>
-      <path d="M342 172 h72 v12 q0 14 -36 14 q-36 0 -36 -14 z" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
-      <circle cx="368" cy="201" r="4.5" fill="var(--danger)"/>
-      <circle cx="388" cy="201" r="4.5" fill="var(--info)"/>
-      <circle cx="378" cy="212" r="5" fill="var(--text-muted)"/>
-      <text x="378" y="164" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--text)">حوض 80</text>
-      <text x="378" y="230" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-muted)">تغذية 50 / صرف 45</text>
-      <text x="378" y="244" text-anchor="middle" font-size="10" font-weight="800" fill="var(--danger)">Vanity: 55–60 / 50–55</text>
-      <rect x="456" y="54" width="60" height="72" rx="12" fill="var(--surface)" stroke="var(--primary)" stroke-width="2"/>
-      <text x="486" y="94" text-anchor="middle" font-size="12" font-weight="800" fill="var(--primary)">سخان</text>
-      <circle cx="476" cy="136" r="4.5" fill="var(--danger)"/>
-      <circle cx="496" cy="136" r="4.5" fill="var(--info)"/>
-      <text x="486" y="152" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text)">140–150 سم</text>
-      <text x="486" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--danger)">خلوص ≥ 40–50</text>
+    return `<svg viewBox="0 0 700 325" style="direction:ltr;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="رسم مناسيب السباكة القياسية">
+      <rect x="0" y="0" width="700" height="325" rx="12" fill="var(--surface-2)"/>
+
+      <!-- Floor FFL ±0.00 -->
+      <line x1="20" y1="285" x2="680" y2="285" stroke="var(--text)" stroke-width="2.5"/>
+      <text x="678" y="308" text-anchor="end" font-size="11.5" font-weight="800" fill="var(--text)">وش التشطيب ±0.00 FFL</text>
+      <g font-size="10.5" font-weight="700" fill="var(--text-muted)">
+        <circle cx="30" cy="304" r="4.5" fill="var(--danger)"/><text x="40" y="308" text-anchor="start">ساخن</text>
+        <circle cx="82" cy="304" r="4.5" fill="var(--info)"/><text x="92" y="308" text-anchor="start">بارد</text>
+        <circle cx="132" cy="304" r="4.5" fill="var(--text-muted)"/><text x="142" y="308" text-anchor="start">صرف</text>
+      </g>
+
+      <!-- Architectural Benchmark (الشرب +1.00m) -->
+      <line x1="20" y1="175" x2="680" y2="175" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="6,4"/>
+      <rect x="278" y="156" width="144" height="17" rx="5" fill="var(--surface-2)"/>
+      <text x="350" y="168" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--accent)">الشرب المعماري +1.00m</text>
+
+      <!-- 1) Rain Shower & Shower Mixer -->
+      <rect x="26" y="20" width="112" height="265" rx="6" fill="none" stroke="var(--border)" stroke-dasharray="3,3"/>
+      <line x1="82" y1="45" x2="82" y2="57" stroke="var(--primary)" stroke-width="3"/>
+      <ellipse cx="82" cy="60" rx="19" ry="5" fill="var(--primary)"/>
+      <text x="82" y="35" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">رين شاور 210–220</text>
+      <circle cx="74" cy="166" r="5" fill="var(--danger)"/>
+      <circle cx="90" cy="166" r="5" fill="var(--info)"/>
+      <text x="82" y="152" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">شاور 100–110</text>
+
+      <!-- 2) Wall-Hung WC -->
+      <rect x="156" y="232" width="76" height="26" rx="8" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+      <circle cx="180" cy="259" r="4" fill="var(--accent)"/>
+      <circle cx="208" cy="259" r="4" fill="var(--accent)"/>
+      <text x="194" y="222" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">قاعدة 41–42</text>
+      <text x="194" y="276" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">مسامير 32–35</text>
+
+      <!-- 3) Shattaf -->
+      <circle cx="272" cy="222" r="5.5" fill="var(--primary)"/>
+      <text x="272" y="208" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">شطاف 60</text>
+
+      <!-- 4) Basin / Vanity -->
+      <path d="M320 202 h76 v12 q0 14 -38 14 q-38 0 -38 -14 z" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+      <circle cx="348" cy="231" r="4.5" fill="var(--danger)"/>
+      <circle cx="368" cy="231" r="4.5" fill="var(--info)"/>
+      <circle cx="358" cy="242" r="5" fill="var(--text-muted)"/>
+      <text x="358" y="193" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">حوض 80</text>
+      <text x="358" y="260" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-muted)">تغذية 50 / صرف 45</text>
+      <text x="358" y="274" text-anchor="middle" font-size="10" font-weight="800" fill="var(--danger)">Vanity: 55–60 / 50–55</text>
+
+      <!-- 5) Washing Machine (Side Outlets!) -->
+      <rect x="436" y="218" width="60" height="67" rx="6" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+      <circle cx="466" cy="254" r="16" fill="none" stroke="var(--border)" stroke-width="1.8"/>
+      <text x="466" y="232" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text)">غسالة</text>
+      <circle cx="511" cy="222" r="4.5" fill="var(--info)"/>
+      <circle cx="511" cy="236" r="5" fill="var(--text-muted)"/>
+      <line x1="496" y1="229" x2="504" y2="229" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="2,2"/>
+      <text x="480" y="196" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text)">60–75 سم</text>
+      <text x="480" y="210" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--danger)">المخارج على الجنب</text>
+
+      <!-- 6) Water Heater -->
+      <rect x="578" y="48" width="64" height="66" rx="12" fill="var(--surface)" stroke="var(--primary)" stroke-width="2"/>
+      <text x="610" y="85" text-anchor="middle" font-size="12" font-weight="800" fill="var(--primary)">سخان</text>
+      <circle cx="598" cy="126" r="4.5" fill="var(--danger)"/>
+      <circle cx="622" cy="126" r="4.5" fill="var(--info)"/>
+      <text x="610" y="143" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text)">140–150 سم</text>
+      <text x="610" y="34" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">خلوص ≥ 40–50 سم</text>
     </svg>`;
   }
-
-  function getVentSvgPack(which) {
-    const key = which || 'fan_install';
-    if (key === 'fan_install') {
-      return `<svg viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-        <rect x="4" y="4" width="632" height="242" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-        <text x="320" y="26" text-anchor="middle" font-size="13" font-weight="800" fill="var(--primary)">قواعد تركيب المروحة (Fan Installation — مسافة 2.5D–3D)</text>
-        <!-- Left Straight Duct (Inlet) -->
-        <rect x="52" y="96" width="150" height="58" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
-        <text x="127" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">دكت مستقيم 2.5D–3D</text>
-        <!-- Left Canvas -->
-        <rect x="202" y="94" width="18" height="62" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3,2"/>
-        <text x="211" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">Canvas</text>
-        <!-- Fan Body -->
-        <rect x="220" y="86" width="90" height="78" rx="10" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="2.5"/>
-        <circle cx="265" cy="125" r="24" fill="var(--surface)" stroke="var(--primary)" stroke-width="2"/>
-        <path d="M265 103 L271 125 L265 147 L259 125 Z M243 125 L265 119 L287 125 L265 131 Z" fill="var(--primary)" opacity="0.85"/>
-        <text x="265" y="180" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">المروحة (Fan)</text>
-        <!-- Right Canvas -->
-        <rect x="310" y="94" width="18" height="62" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3,2"/>
-        <text x="319" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">Canvas</text>
-        <!-- Right Straight Duct (Outlet) -->
-        <rect x="328" y="96" width="135" height="58" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
-        <text x="395" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">مستقيم 2.5D–3D</text>
-        <!-- Diverging Transition <= 7 deg -->
-        <polygon points="463,96 565,78 565,172 463,154" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
-        <text x="516" y="120" text-anchor="middle" font-size="11" font-weight="800" fill="var(--info)">توسيع ≤ 7°</text>
-        <text x="516" y="137" text-anchor="middle" font-size="10" fill="var(--text-muted)">تضييق ≤ 15°</text>
-        <!-- Airflow arrows -->
-        <path d="M20 125 L46 125 M572 125 L612 125" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arr)"/>
-        <polygon points="48,125 40,120 40,130" fill="var(--primary)"/>
-        <polygon points="616,125 606,119 606,131" fill="var(--primary)"/>
-        <!-- Bottom notes -->
-        <rect x="24" y="198" width="592" height="36" rx="8" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1"/>
-        <text x="320" y="220" text-anchor="middle" font-size="11" font-weight="700" fill="var(--danger)">🚫 ممنوع تركيب كوع مباشر على الفلانشة (حد أدنى مطلق 1.5D في الأماكن الضيقة) · وصلة Canvas بعرض 10–15 cm</text>
-      </svg>`;
-    }
-    if (key === 'kitchen_hood') {
-      return `<svg viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-        <rect x="4" y="4" width="632" height="262" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-        <text x="320" y="25" text-anchor="middle" font-size="13" font-weight="800" fill="var(--primary)">هود المطبخ التجاري (ASHRAE 154 — Wall-Mounted)</text>
-        <!-- Wall on right -->
-        <rect x="520" y="42" width="18" height="196" fill="var(--border)"/>
-        <text x="565" y="145" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-muted)">حائط</text>
-        <!-- Floor -->
-        <line x1="28" y1="238" x2="538" y2="238" stroke="var(--text)" stroke-width="2"/>
-        <!-- Grease Duct + Collar -->
-        <rect x="415" y="40" width="46" height="40" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
-        <text x="348" y="57" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--danger)">Grease Duct (1800–2200 FPM)</text>
-        <text x="348" y="72" text-anchor="middle" font-size="10" fill="var(--text-muted)">Collar ≤ 900 FPM · صاج أسود 1.5–2mm</text>
-        <!-- Canopy Hood -->
-        <polygon points="335,126 520,126 520,80 390,80" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="2.5"/>
-        <text x="445" y="108" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--primary)">هود SS 304 (1.2mm)</text>
-        <!-- Cooking Equipment -->
-        <rect x="385" y="182" width="135" height="56" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
-        <text x="452" y="214" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">معدات الطهي (Cooking)</text>
-        <!-- Overhang 30 cm dimension -->
-        <line x1="335" y1="138" x2="385" y2="138" stroke="var(--danger)" stroke-width="2"/>
-        <line x1="335" y1="130" x2="335" y2="182" stroke="var(--danger)" stroke-width="1.2" stroke-dasharray="3,3"/>
-        <text x="360" y="153" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">Overhang 30cm</text>
-        <text x="360" y="166" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">(أجناب 15–30cm)</text>
-        <!-- Height 1.95-2.0m dimension -->
-        <line x1="286" y1="126" x2="286" y2="238" stroke="var(--primary)" stroke-width="1.8"/>
-        <line x1="278" y1="126" x2="294" y2="126" stroke="var(--primary)" stroke-width="1.8"/>
-        <line x1="278" y1="238" x2="294" y2="238" stroke="var(--primary)" stroke-width="1.8"/>
-        <text x="234" y="186" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">ارتفاع 1.95–2.0 m</text>
-        <!-- Makeup Air Diffuser behind chef -->
-        <rect x="85" y="48" width="110" height="24" rx="4" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
-        <text x="140" y="64" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--info)">Makeup Air 85–90%</text>
-        <path d="M140 74 L140 124 M110 74 L95 118 M170 74 L185 118" stroke="var(--info)" stroke-width="1.8" stroke-dasharray="4,3"/>
-        <text x="140" y="146" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--info)">دفيوزر تعويض خلف الشيف</text>
-        <text x="140" y="162" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">(Double Hood لو المطبخ مكيف)</text>
-      </svg>`;
-    }
-    if (key === 'garage_split') {
-      return `<svg viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-        <rect x="4" y="4" width="632" height="262" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-        <text x="320" y="25" text-anchor="middle" font-size="13" font-weight="800" fill="var(--primary)">قطاع تهوية وسحب دخان الجراج (الكود المصري — تقسيم ⅔ / ⅓)</text>
-        <!-- Ceiling & Floor -->
-        <line x1="28" y1="48" x2="612" y2="48" stroke="var(--text)" stroke-width="2.5"/>
-        <line x1="28" y1="226" x2="612" y2="226" stroke="var(--text)" stroke-width="2.5"/>
-        <!-- Fresh Air Supply Left -->
-        <rect x="38" y="62" width="130" height="36" rx="6" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
-        <text x="103" y="84" text-anchor="middle" font-size="11" font-weight="800" fill="var(--info)">Fresh Air (85%)</text>
-        <path d="M174 80 L250 80" stroke="var(--info)" stroke-width="2.5" stroke-dasharray="5,3"/>
-        <polygon points="256,80 245,74 245,86" fill="var(--info)"/>
-        <text x="103" y="114" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">مأخذ FA ≥ 60cm و≥ 9m عن العوادم</text>
-        <!-- Car Silhouette -->
-        <rect x="215" y="184" width="120" height="32" rx="8" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="1.8"/>
-        <path d="M235 184 L252 162 L305 162 L320 184 Z" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="1.8"/>
-        <circle cx="242" cy="218" r="8" fill="var(--text)"/>
-        <circle cx="308" cy="218" r="8" fill="var(--text)"/>
-        <text x="275" y="204" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-muted)">CO ≤ 50 ppm</text>
-        <!-- Vertical Exhaust Riser on Right -->
-        <rect x="520" y="54" width="38" height="156" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
-        <!-- High 2/3 Grille -->
-        <rect x="445" y="64" width="75" height="32" rx="4" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
-        <text x="482" y="84" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">⅔ علوي ≥2.2m</text>
-        <!-- Low 1/3 Grille + Motorized Damper -->
-        <rect x="445" y="176" width="75" height="32" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
-        <text x="482" y="196" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--accent)">⅓ سفلي 0.30m</text>
-        <!-- Motorized Smoke Damper Badge -->
-        <rect x="415" y="132" width="102" height="30" rx="6" fill="var(--danger)" opacity="0.92"/>
-        <text x="466" y="145" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">Motorized Damper</text>
-        <text x="466" y="157" text-anchor="middle" font-size="8.8" fill="#ffffff">يقفل الـ ⅓ عند الحريق</text>
-        <!-- Bottom Bar -->
-        <text x="320" y="250" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--primary)">غرف الكهرباء والطلمبات +12 Pa · سلالم الهروب +35 Pa · مراوح Fire-Rated 2hrs @ 300–400°C</text>
-      </svg>`;
-    }
-    // fan_types: 5 Fan Types Comparison
-    return `<svg viewBox="0 0 640 285" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-      <rect x="4" y="4" width="632" height="277" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-      <text x="320" y="25" text-anchor="middle" font-size="13" font-weight="800" fill="var(--primary)">مقارنة أنواع المراوح (اتجاه الهواء والاستخدام في الموقع)</text>
-      <!-- 1. Centrifugal -->
-      <rect x="18" y="40" width="194" height="106" rx="10" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="1.5"/>
-      <text x="115" y="58" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--primary)">1. Centrifugal (طرد مركزي)</text>
-      <circle cx="115" cy="92" r="20" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
-      <path d="M72 92 L95 92 M115 72 L115 58" stroke="var(--danger)" stroke-width="2"/>
-      <text x="115" y="126" text-anchor="middle" font-size="9.5" fill="var(--text)">خروج 90° · ضغط ESP عالي</text>
-      <text x="115" y="139" text-anchor="middle" font-size="9" fill="var(--text-muted)">دكتات طويلة / مطابخ / AHU</text>
-      <!-- 2. Axial -->
-      <rect x="223" y="40" width="194" height="106" rx="10" fill="var(--surface-2)" stroke="var(--info)" stroke-width="1.5"/>
-      <text x="320" y="58" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--info)">2. Axial (محورية)</text>
-      <rect x="290" y="74" width="60" height="36" rx="4" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
-      <path d="M262 92 L378 92" stroke="var(--info)" stroke-width="2.2"/>
-      <polygon points="382,92 373,87 373,97" fill="var(--info)"/>
-      <text x="320" y="126" text-anchor="middle" font-size="9.5" fill="var(--text)">سريان مستقيم · CFM عالي جداً</text>
-      <text x="320" y="139" text-anchor="middle" font-size="9" fill="var(--text-muted)">جراجات / سحب دخان / أنفاق</text>
-      <!-- 3. Inline Duct -->
-      <rect x="428" y="40" width="194" height="106" rx="10" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5"/>
-      <text x="525" y="58" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--accent)">3. Inline (داخل الدكت)</text>
-      <rect x="485" y="76" width="80" height="32" rx="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
-      <path d="M460 92 L590 92" stroke="var(--accent)" stroke-width="2"/>
-      <text x="525" y="126" text-anchor="middle" font-size="9.5" fill="var(--text)">مدمجة فوق السقف الساقط</text>
-      <text x="525" y="139" text-anchor="middle" font-size="9" fill="var(--text-muted)">حمامات / مخازن / مكاتب صغيرة</text>
-      <!-- 4. Roof Exhaust -->
-      <rect x="70" y="158" width="235" height="108" rx="10" fill="var(--surface-2)" stroke="var(--danger)" stroke-width="1.5"/>
-      <text x="187" y="176" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--danger)">4. Roof Exhaust (سطح — طرد لأعلى)</text>
-      <polygon points="150,214 224,214 208,190 166,190" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
-      <path d="M187 228 L187 182" stroke="var(--danger)" stroke-width="2.2"/>
-      <text x="187" y="242" text-anchor="middle" font-size="9.5" fill="var(--text)">توضع في نهاية الدكت على السطح</text>
-      <text x="187" y="256" text-anchor="middle" font-size="9" fill="var(--text-muted)">تحافظ على الدكت بضغط سالب (ASHRAE 62.1)</text>
-      <!-- 5. Jet Fan -->
-      <rect x="335" y="158" width="235" height="108" rx="10" fill="var(--surface-2)" stroke="var(--success)" stroke-width="1.5"/>
-      <text x="452" y="176" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--success)">5. Jet Fan (نفاثة بدون دكتات)</text>
-      <rect x="408" y="192" width="88" height="24" rx="12" fill="var(--success-soft)" stroke="var(--success)" stroke-width="2"/>
-      <path d="M385 204 L520 204" stroke="var(--success)" stroke-width="2.2" stroke-dasharray="4,2"/>
-      <text x="452" y="242" text-anchor="middle" font-size="9.5" fill="var(--text)">دفع الهواء نحو رايزر السحب (Push-Pull)</text>
-      <text x="452" y="256" text-anchor="middle" font-size="9" fill="var(--text-muted)">مسموحة لدور بدروم واحد فقط + دراسة CFD</text>
-    </svg>`;
-  }
-
   function getDuctSupportSvg(wMm, hMm, spacingM, rodMm) {
     const w = wMm || 800, h = hMm || 350, sp = spacingM || '2.4', rod = rodMm || '9.5';
-    return `<svg viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="رسم قطاع دكت التكييف والتحميلة">
+    return `<svg viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;" role="img" aria-label="رسم قطاع دكت التكييف والتحميلة">
       <rect x="0" y="0" width="500" height="200" rx="10" fill="var(--surface-2)"/>
       <rect x="30" y="16" width="440" height="14" fill="var(--border)"/>
       <text x="250" y="27" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-muted)">سقف خرساني (Concrete Slab)</text>
@@ -1184,7 +1241,7 @@
 
   function getRoundDuctSvg(diaMm, spacingM) {
     const d = diaMm || 450, sp = spacingM || '1.8';
-    return `<svg viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="رسم قطاع دكت دائري وتحميلة">
+    return `<svg viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;" role="img" aria-label="رسم قطاع دكت دائري وتحميلة">
       <rect x="0" y="0" width="500" height="200" rx="10" fill="var(--surface-2)"/>
       <rect x="30" y="16" width="440" height="14" fill="var(--border)"/>
       <text x="250" y="27" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-muted)">سقف خرساني (Concrete Slab)</text>
@@ -2016,7 +2073,8 @@
           <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
           ${shopDecision}
           <div class="btn-row">
-            <button class="btn btn-primary btn-sm" id="btnCopyWaChk">📋 نسخ للواتساب</button>
+            <button class="btn btn-primary btn-sm" id="btnCopyWaChk">📋 نسخ التقرير</button>
+            <button class="btn btn-accent btn-sm" id="btnCopySnagsOnly">⚠️ نسخ المرفوضات فقط</button>
             <button class="btn btn-soft btn-sm" id="btnSaveChkProj">💾 حفظ في مشروع</button>
             ${chk.linkedKbId ? `<button class="btn btn-accent btn-sm" id="btnChkOpenKb">📖 شرح الكود</button>` : ''}
             <button class="btn btn-outline btn-sm" id="btnResetChk">🔄 تصفير</button>
@@ -2089,6 +2147,14 @@
         else msg += `\n✅ لا توجد ملاحظات مسجلة.`;
         copyText(msg, 'تم نسخ التقرير جاهزاً للواتساب 📋');
       });
+      document.getElementById('btnCopySnagsOnly').addEventListener('click', () => {
+        const fails = chk.items.filter(i => i.status === 'fail');
+        if (!fails.length) { showToast('لا توجد بنود مرفوضة حالياً ✅'); return; }
+        const heading = chk.isShopMode ? 'بنود تتطلب Coordination / RFI' : 'قائمة ملاحظات ومرفوضات للتعديل (Snag List)';
+        let msg = `*⚠️ ${heading} — ${chk.title}*\nالتاريخ: ${new Date().toISOString().slice(0,10)}\nعدد الملاحظات: ${fails.length}\n\n` +
+          fails.map((f, i) => `${i+1}. ❌ ${f.text}${f.note ? ' — *ملاحظة:* ' + f.note : ''}`).join('\n');
+        copyText(msg, `تم نسخ ${fails.length} ملاحظة مرفوضة للواتساب ⚠️`);
+      });
       document.getElementById('btnSaveChkProj').addEventListener('click', () => {
         openPickProjectModal('حفظ جلسة المراجعة في مشروع', 'test', `${chk.title} — مطابق: ${chk.items.filter(i=>i.status==='pass').length}/${chk.items.length} | ملاحظات: ${fails.length}`);
       });
@@ -2131,7 +2197,7 @@
             <div id="pprEvalBox" class="layer-box"></div>
             <div class="btn-row">
               <button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button>
-              <button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button>
+              <button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button><button class="btn btn-primary btn-sm" id="btnPrintTestPdf">📄 محضر اختبار PDF</button>
               ${t.linkedKbId ? `<button class="btn btn-accent btn-sm" id="btnTestOpenKb">📖 شرح الكود</button>` : ''}
             </div>
           </div>`;
@@ -2150,7 +2216,7 @@
             <div class="form-group"><label>قراءة النهاية (${unit} — اختياري)</label><input type="number" step="0.1" id="testEndP" class="form-control ltr" placeholder="مثال: ${defP}"></div>
           </div>
           <div id="testHydroVerdict"></div>
-          <div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button>${t.linkedKbId ? `<button class="btn btn-accent btn-sm" id="btnTestOpenKb">📖 شرح الكود</button>` : ''}</div>
+          <div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button><button class="btn btn-primary btn-sm" id="btnPrintTestPdf">📄 محضر اختبار PDF</button>${t.linkedKbId ? `<button class="btn btn-accent btn-sm" id="btnTestOpenKb">📖 شرح الكود</button>` : ''}</div>
         </div>`;
       } else if (t.mode === 'drain_flood' || t.mode === 'duct_smoke') {
         const isDrain = t.mode === 'drain_flood';
@@ -2166,10 +2232,10 @@
             <button type="button" class="test-verdict-btn" id="btnTestFail">❌ يوجد ملاحظة / تسريب</button>
           </div>
           <div class="form-group" style="margin-top:8px;margin-bottom:0;"><input type="text" id="testQuickNote" class="form-control" placeholder="ملاحظة ميدانية سريعة (اختياري — تظهر في تقرير الواتساب)..."></div>
-          <div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button>${t.linkedKbId ? `<button class="btn btn-accent btn-sm" id="btnTestOpenKb">📖 شرح الكود</button>` : ''}</div>
+          <div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button><button class="btn btn-primary btn-sm" id="btnPrintTestPdf">📄 محضر اختبار PDF</button>${t.linkedKbId ? `<button class="btn btn-accent btn-sm" id="btnTestOpenKb">📖 شرح الكود</button>` : ''}</div>
         </div>`;
       } else {
-        bodyHtml = `<div class="card"><div class="card-title"><span>معايير وخطوات الاختبار</span></div><div class="layer-box" style="white-space:pre-wrap;font-size:13.5px;">${esc(t.criteria || t.summary)}</div><div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button></div></div>`;
+        bodyHtml = `<div class="card"><div class="card-title"><span>معايير وخطوات الاختبار</span></div><div class="layer-box" style="white-space:pre-wrap;font-size:13.5px;">${esc(t.criteria || t.summary)}</div><div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button><button class="btn btn-primary btn-sm" id="btnPrintTestPdf">📄 محضر اختبار PDF</button></div></div>`;
       }
 
       root.innerHTML = `
@@ -2352,6 +2418,13 @@
         openPickProjectModal('حفظ نتيجة الاختبار في مشروع', 'test', txt);
       });
       document.getElementById('btnCopyTestWa').addEventListener('click', () => copyText(buildTestReportText(), 'تم نسخ تقرير الاختبار بالتفاصيل للواتساب 📋'));
+      if (document.getElementById('btnPrintTestPdf')) {
+        document.getElementById('btnPrintTestPdf').addEventListener('click', () => {
+          const loc = (document.getElementById('testLocInput')?.value || '').trim();
+          const timerInfo = t.hasTimer ? `${getTS().presetMin || 60} دقيقة (المتبقي: ${formatMs(getTimerRemainingMs())})` : '';
+          printTestCertificatePdf(t, buildTestReportText(), loc, timerInfo);
+        });
+      }
       return;
     }
 
@@ -2693,6 +2766,7 @@
   MEP.openKbDetail = openKbDetail;
   MEP.openLightboxHtml = openLightboxHtml;
   MEP.buildDuctMtoXlsxBytes = buildDuctMtoXlsxBytes;
+  MEP.buildHangersMtoXlsxBytes = buildHangersMtoXlsxBytes;
   MEP.shareOrDownloadFile = shareOrDownloadFile;
   MEP.parseChatExperienceBlock = parseChatExperienceBlock;
   MEP.getDuctSupportSvg = getDuctSupportSvg;

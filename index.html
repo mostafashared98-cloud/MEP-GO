@@ -3,25 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MEP Field Companion — دليل مهندس الميكانيكا أوفلاين (V3.1.3)</title>
-<meta name="theme-color" content="#0f766e">
+<title>MEP Go — by Tefa | دليل مهندس الميكانيكا (V3.2.1)</title>
+<meta name="theme-color" content="#0b1120">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MEP Guide">
+<meta name="apple-mobile-web-app-title" content="MEP Go">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./styles.css?v=3.1.3">
+<link rel="stylesheet" href="./styles.css?v=3.2.1">
 </head>
 <body>
 
 <!-- TOP BAR -->
 <header class="topbar">
   <div class="brand">
-    <div class="brand-logo">MEP</div>
+    <img class="brand-logo" src="data:image/png;base64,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" alt="MEP Go" style="padding:0;object-fit:cover;background:#0b1120;">
     <div>
-      <div class="brand-title">MEP Field Companion</div>
-      <div class="brand-sub">أوفلاين 100% · V3.1.3 PWA</div>
+      <div class="brand-title">MEP Go <span style="font-size:11px;font-weight:700;opacity:0.75;">by Tefa</span></div>
+      <div class="brand-sub">دليل مهندس الميكانيكا · أوفلاين 100% · V3.2.1</div>
     </div>
   </div>
   <div class="top-actions">
@@ -121,12 +121,12 @@
   <!-- ================= TAB 4: CALCULATORS ================= -->
   <section class="tab-panel" id="tab-calc">
     <div class="pills-row" id="calcFilterPills">
-      <button class="pill active" data-cfilter="all">الكل (18)</button>
+      <button class="pill active" data-cfilter="all">الكل (19)</button>
       <button class="pill" data-cfilter="fav">★ المفضلة</button>
       <button class="pill" data-cfilter="hvac">تكييف (8)</button>
       <button class="pill" data-cfilter="plumbing">صحي (6)</button>
       <button class="pill" data-cfilter="fire">حريق (3)</button>
-      <button class="pill" data-cfilter="general">عام (1)</button>
+      <button class="pill" data-cfilter="general">عام (2)</button>
     </div>
 
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
@@ -168,6 +168,215 @@
       <div class="card">
         <div class="card-title" style="font-size:14px;"><span id="allConvTitle">جميع التحويلات</span></div>
         <ul class="all-conv-list" id="allConvList"></ul>
+      </div>
+    </div>
+
+
+    <!-- Calc 19: Hangers & Supports Calculator (Ducts, Fire, CHW, Plumbing + Live SVG) -->
+    <div class="calc-pane" id="calc-hangers" style="display:none;">
+      <div class="card">
+        <div class="card-title">
+          <span>🪝 حوامل وتحاميل الدكت والمواسير <span class="en-inline">(MTO + SVG)</span></span>
+          <button class="icon-btn" data-favcalc="hangers" title="إضافة للمفضلة">☆</button>
+        </div>
+
+        <div class="seg-control" style="flex-wrap:wrap;gap:4px;margin-bottom:10px;">
+          <button type="button" class="seg-btn active" data-hngsys="duct">🌬️ دكت صاج</button>
+          <button type="button" class="seg-btn" data-hngsys="fire">🔥 حريق NFPA</button>
+          <button type="button" class="seg-btn" data-hngsys="chw">🧊 تشيلد CHW</button>
+          <button type="button" class="seg-btn" data-hngsys="plumb">🚽 سباكة (صرف/PPR)</button>
+        </div>
+
+        <!-- 1) DUCT INPUTS -->
+        <div id="hngBoxDuct">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>المرجع القياسي للدكت</label>
+              <select id="hngDuctStd" class="form-control">
+                <option value="eg" selected>الكود المصري (م. وليد محمد · بأكبر بُعد)</option>
+                <option value="smacna">SMACNA Table 5-1M (بنصف المحيط P/2)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>شكل الدكت ونوع الترابيز</label>
+              <select id="hngDuctProfile" class="form-control">
+                <option value="cchan" selected>مستطيل — مجرى C-Channel (افتراضي)</option>
+                <option value="angle">مستطيل — زاوية حديد (Angle Iron)</option>
+                <option value="round">دكت دائري (Round / Spiral)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label id="hngDuctWLbl">عرض الدكت W (mm)</label>
+              <input type="number" id="hngDuctW" class="form-control ltr" value="800" min="150" max="3000" step="50">
+            </div>
+            <div class="form-group" id="hngDuctHGrp">
+              <label>ارتفاع الدكت H (mm)</label>
+              <input type="number" id="hngDuctH" class="form-control ltr" value="400" min="150" max="2000" step="50">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>سمك العزل الحراري للدكت (mm)</label>
+              <select id="hngDuctIns" class="form-control">
+                <option value="0">بدون عزل (0 mm)</option>
+                <option value="25" selected>25 mm (1" · صوف زجاجي/فوم)</option>
+                <option value="50">50 mm (2" · خارجي/مكشوف)</option>
+              </select>
+            </div>
+            <div class="form-group" id="hngBarLenGrp">
+              <label>طول عود الـ C-Channel / الزاوية</label>
+              <select id="hngBarLen" class="form-control">
+                <option value="3" selected>3 متر (Unistrut قياسي)</option>
+                <option value="6">6 متر (زاوية / C-Channel 6م)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2) FIRE INPUTS -->
+        <div id="hngBoxFire" style="display:none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>قطر ماسورة الحريق (Black Steel Sch 40)</label>
+              <select id="hngFireDia" class="form-control ltr">
+                <option value="1">1" (DN25)</option>
+                <option value="1.25">1¼" (DN32)</option>
+                <option value="1.5">1½" (DN40)</option>
+                <option value="2">2" (DN50)</option>
+                <option value="2.5">2½" (DN65)</option>
+                <option value="3">3" (DN80)</option>
+                <option value="4" selected>4" (DN100)</option>
+                <option value="6">6" (DN150)</option>
+                <option value="8">8" (DN200)</option>
+                <option value="10">10" (DN250)</option>
+                <option value="12">12" (DN300)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>معيار المسافة (NFPA 13 / FM 2-0)</label>
+              <select id="hngFireMode" class="form-control">
+                <option value="site3" selected>عملي في الموقع (كل 3.0 م)</option>
+                <option value="nfpa">الحد الأقصى في الكود (3.66 / 4.57 م)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3) CHW INPUTS -->
+        <div id="hngBoxChw" style="display:none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>قطر ماسورة التشيلد (Steel Sch 40)</label>
+              <select id="hngChwDia" class="form-control ltr">
+                <option value="1">1" (DN25 · OD 33.4mm)</option>
+                <option value="1.5">1½" (DN40 · OD 48.3mm)</option>
+                <option value="2">2" (DN50 · OD 60.3mm)</option>
+                <option value="2.5">2½" (DN65 · OD 73.0mm)</option>
+                <option value="3">3" (DN80 · OD 88.9mm)</option>
+                <option value="4" selected>4" (DN100 · OD 114.3mm)</option>
+                <option value="6">6" (DN150 · OD 168.3mm)</option>
+                <option value="8">8" (DN200 · OD 219.1mm)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>سمك العزل الحراري للماسورة (mm)</label>
+              <select id="hngChwIns" class="form-control">
+                <option value="25">25 mm (1")</option>
+                <option value="32">32 mm (1¼")</option>
+                <option value="40" selected>40 mm (1½")</option>
+                <option value="50">50 mm (2")</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>نوع الكرسي العازل تحت الهانجر</label>
+              <select id="hngChwInsert" class="form-control">
+                <option value="pir" selected>كرسي فوم مضغوط PIR / PUF (80–160 kg/m³)</option>
+                <option value="armafix">كرسي مطاط عازل (Armafix · مثالي للأقطار ≤ 3")</option>
+                <option value="wood">كرسي خشب صلب معالج (Hardwood Block · أقطار ≥ 4")</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>معيار المسافة (MSS SP-58 Table 4)</label>
+              <select id="hngChwMode" class="form-control">
+                <option value="site" selected>عملي في الموقع (محافظ)</option>
+                <option value="mss">الحد الأقصى في الكود (MSS SP-58)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4) PLUMBING INPUTS -->
+        <div id="hngBoxPlumb" style="display:none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>نوع ماسورة السباكة والمرجع</label>
+              <select id="hngPlumbType" class="form-control">
+                <option value="drain_ipc" selected>صرف صحي uPVC / PP (IPC 308.5 · ≤ 1.2m)</option>
+                <option value="drain_kessel">صرف صحي كيسيل PP (كتالوج كيسيل · 10×DN)</option>
+                <option value="ppr_cold">تغذية مياه بولي PPR — بارد (20°C)</option>
+                <option value="ppr_hot">تغذية مياه بولي PPR — ساخن (60°C)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>قطر الماسورة (mm)</label>
+              <select id="hngPlumbDia" class="form-control ltr"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMMON MEP GHOST RUN & MTO INPUTS -->
+        <div class="layer-box" style="margin-top:6px;padding:10px 12px;">
+          <div style="font-size:12px;font-weight:800;color:var(--primary);margin-bottom:8px;">📏 أبعاد المسار وتوزيع التحاميل (MEP Ghost Auto-Equalizer)</div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>طول المسار الكلي L (متر)</label>
+              <input type="number" id="hngLen" class="form-control ltr" value="10" min="0.5" max="200" step="0.5">
+            </div>
+            <div class="form-group">
+              <label>أقصى مسافة تحميل (م · تلقائي وقابل للتعديل)</label>
+              <input type="number" id="hngMaxSp" class="form-control ltr" value="2.5" min="0.3" max="6" step="0.1">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>بُعد أول وآخر تحميلة عن النهاية (سم)</label>
+              <input type="number" id="hngEdge" class="form-control ltr" value="30" min="0" max="100" step="5">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>ارتفاع السقوط من السقف الخرساني (م)</label>
+              <input type="number" id="hngDrop" class="form-control ltr" value="0.6" min="0.1" max="6" step="0.1">
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>طول سيخ التيش في السوق</label>
+              <select id="hngRodBar" class="form-control">
+                <option value="3" selected>3 متر (القياسي في مصر)</option>
+                <option value="2">2 متر</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>نسبة هالك الإتياش والـ C-Channel</label>
+              <select id="hngWaste" class="form-control">
+                <option value="1.10" selected>+10% هالك قياسي</option>
+                <option value="1.00">0% صافي بدون هالك</option>
+                <option value="1.15">+15% هالك أمان</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="hngRes" style="margin-top:10px;"></div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnExportHngXlsx">📊 تصدير PR إكسل (.xlsx)</button>
+          <button type="button" class="btn btn-soft btn-sm" id="btnCopyHng">📋 نسخ حصر الخامات (PR)</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSaveHng">💾 حفظ في مشروع</button>
+        </div>
       </div>
     </div>
 
@@ -805,8 +1014,10 @@
         <h3>🚽 الصرف الصحي والبيارة والشحوم</h3>
         <button class="fav-star" data-favcalc="drainage" title="إضافة للمفضلة">☆</button>
       </div>
-      <div class="seg-control">
+      <div class="seg-control" style="flex-wrap:wrap;gap:4px;">
         <button class="seg-btn active" data-drtab="dfu">مواسير DFU</button>
+        <button class="seg-btn" data-drtab="slope">📐 ميول ومناسيب</button>
+        <button class="seg-btn" data-drtab="vent">💨 التهوية Vent</button>
         <button class="seg-btn" data-drtab="sump">بيارة وغاطس</button>
         <button class="seg-btn" data-drtab="grease">مصيدة شحوم</button>
       </div>
@@ -848,6 +1059,215 @@
         </div>
         <div id="drSysTotals" style="font-size:11.5px;color:var(--primary);font-weight:700;margin-bottom:8px;text-align:center;"></div>
         <div class="fix-grid" id="drFixGrid"></div>
+      </div>
+
+      <div id="drPaneSlope" style="display:none;">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>موقع الماسورة</label>
+            <select id="slLoc" class="form-control">
+              <option value="onslab" selected>فوق البلاطة (On-Slab / ردم)</option>
+              <option value="underslab">تحت السقف المعلق (Under-Slab)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>اتجاه الحساب</label>
+            <select id="slDir" class="form-control">
+              <option value="fwd" selected>أمامي (بداية ← نهاية)</option>
+              <option value="rev">عكسي (تثبيت النهاية ← بداية)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>قطر الماسورة (يضبط الميل تلقائياً)</label>
+            <select id="slDia" class="form-control ltr">
+              <option value="50">Ø 50 mm (2") — افتراضي 2%</option>
+              <option value="75">Ø 75 mm (3") — افتراضي 1%</option>
+              <option value="110" selected>Ø 110 mm (4") — افتراضي 1%</option>
+              <option value="160">Ø 160 mm (6") — افتراضي 1%</option>
+              <option value="200">Ø 200 mm (8") — افتراضي 0.5%</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>الميل Slope (%) — قابل للتعديل</label>
+            <input type="number" id="slSlope" class="form-control ltr" value="1.0" min="0.2" max="10" step="0.1">
+            <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+              <button type="button" class="pill" data-slpreset="0.5" style="padding:2px 8px;font-size:11px;">0.5%</button>
+              <button type="button" class="pill" data-slpreset="0.7" style="padding:2px 8px;font-size:11px;">0.7%</button>
+              <button type="button" class="pill" data-slpreset="1.0" style="padding:2px 8px;font-size:11px;">1%</button>
+              <button type="button" class="pill" data-slpreset="2.0" style="padding:2px 8px;font-size:11px;">2%</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>طول الخط L (متر)</label>
+            <input type="number" id="slLen" class="form-control ltr" value="10" min="0.5" max="200" step="0.5">
+          </div>
+          <div class="form-group">
+            <label id="lblSlRefElev">منسوب البداية (سم)</label>
+            <input type="number" id="slElev" class="form-control ltr" value="12.5" step="0.5">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>النقطة المقاسة على الماسورة</label>
+            <select id="slPt" class="form-control">
+              <option value="il" selected>قاع الماسورة (IL / BOP)</option>
+              <option value="cl">سنتر الماسورة (CL)</option>
+              <option value="top">أعلى الماسورة (TOP)</option>
+            </select>
+          </div>
+          <div class="form-group" id="slDatumGrp">
+            <label>مرجع القياس (FFL / SSL)</label>
+            <select id="slDatum" class="form-control">
+              <option value="ffl" selected>من وش التشطيب (FFL)</option>
+              <option value="ssl">من الخرسانة (SSL)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group" id="slFinishGrp">
+            <label>سمك التشطيب (FFL − SSL) بالسم</label>
+            <input type="number" id="slFinish" class="form-control ltr" value="15" min="0" max="40" step="1">
+          </div>
+          <div class="form-group" id="slCeilGrp" style="display:none;">
+            <label>خلوص السقف المعلق (سم أسفل البلاطة)</label>
+            <input type="number" id="slCeil" class="form-control ltr" value="40" min="15" max="150" step="5">
+          </div>
+          <div class="form-group" style="display:flex;align-items:flex-end;gap:6px;">
+            <button type="button" class="btn btn-soft btn-sm" id="btnSlAddSeg" style="flex:1;">➕ أضف لسلسلة المسار</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnSlClearChain" style="display:none;">↺ مسح</button>
+          </div>
+        </div>
+        <div id="slChainList" style="margin-bottom:8px;"></div>
+      </div>
+
+
+      <div id="drPaneVent" style="display:none;">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>نظام التهوية (IPC Chapter 9)</label>
+            <select id="vntMode" class="form-control">
+              <option value="branch" selected>فرع / جهاز (Individual / Branch — 906.2)</option>
+              <option value="circuit">بطارية حمامات (Circuit Vent — 914)</option>
+              <option value="wet">تهوية رطبة (Wet Vent — 912)</option>
+              <option value="stack">عمود تهوية / تجميع (Vent Stack — 906.1)</option>
+              <option value="sump">تهوية بيارة صرف (Sump Vent — 906.5.1)</option>
+            </select>
+          </div>
+          <div class="form-group" id="vntMarketGrp">
+            <label>الحد الأدنى للقطر (السوق المصري vs الكود)</label>
+            <select id="vntMarket" class="form-control">
+              <option value="eg50" selected>السوق المصري (حد أدنى Ø50 mm / 2")</option>
+              <option value="ipc32">حد الكود النظري (IPC min Ø32 mm / 1¼")</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" id="vntDrainLenRow">
+          <div class="form-group" id="vntDrainGrp">
+            <label id="vntDrainLbl">قطر ماسورة الصرف المخدومة (mm)</label>
+            <select id="vntDrainDia" class="form-control">
+              <option value="50">Ø 50 mm (2")</option>
+              <option value="75">Ø 75 mm (3")</option>
+              <option value="110" selected>Ø 110 mm (4")</option>
+              <option value="160">Ø 160 mm (6")</option>
+              <option value="200">Ø 200 mm (8")</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label id="vntLenLbl">الطول الممتد للتهوية Developed Length (م)</label>
+            <input type="number" id="vntLen" class="form-control ltr" value="15" min="1" max="200" step="0.5">
+          </div>
+        </div>
+
+        <div id="vntCircuitBox" style="display:none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>إجمالي عدد الأجهزة على البطارية</label>
+              <input type="number" id="vntCirFix" class="form-control ltr" value="8" min="2" max="40" step="1">
+            </div>
+            <div class="form-group">
+              <label>عدد القواعد (WCs) على الفرع</label>
+              <input type="number" id="vntCirWc" class="form-control ltr" value="8" min="0" max="40" step="1">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>هل العمود يستقبل تصرف من أدوار أعلى فوق الفرع؟ (IPC 914.4)</label>
+            <select id="vntCirUpper" class="form-control">
+              <option value="no" selected>لا — دور علوي/سطح أو خط أرضي مستقل (بدون Relief Vent)</option>
+              <option value="yes">نعم — يوجد أدوار أعلى تصب على نفس العمود</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="vntWetBox" style="display:none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>إجمالي DFU المار في الجزء الرطب (≤ 12 DFU)</label>
+              <input type="number" id="vntWetDfu" class="form-control ltr" value="6" min="1" max="25" step="1">
+            </div>
+            <div class="form-group">
+              <label>عدد مجموعات الحمام في نفس الدور (≤ 2)</label>
+              <select id="vntWetGrp" class="form-control">
+                <option value="1" selected>مجموعة حمام واحدة (نفس الدور)</option>
+                <option value="2">مجموعتين حمام (نفس الدور · الحد الأقصى)</option>
+                <option value="3">أكثر من مجموعتين / أدوار مختلفة</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="vntStackBox" style="display:none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>إجمالي DFU على العمود / الـ Header</label>
+              <input type="number" id="vntStackDfu" class="form-control ltr" value="120" min="1" max="5000" step="5">
+            </div>
+            <div class="form-group">
+              <label>عدد الأدوار / الفروع (Branch Intervals)</label>
+              <input type="number" id="vntStackFloors" class="form-control ltr" value="6" min="1" max="40" step="1">
+            </div>
+          </div>
+        </div>
+
+        <div id="vntSumpBox" style="display:none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label>تصرف الطلمبة الغاطسة (GPM)</label>
+              <input type="number" id="vntSumpGpm" class="form-control ltr" value="80" min="10" max="400" step="5">
+            </div>
+            <div class="form-group">
+              <label>إضافة +50% فواقد قطع وأكواع (IPC 906.5.1 a)</label>
+              <select id="vntSumpFit" class="form-control">
+                <option value="1.5" selected>نعم — تلقائي × 1.5 (اشتراط الكود الافتراضي)</option>
+                <option value="1.0">لا — الطول المُدخل هو الطول المكافئ بالفعل</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="layer-box" style="margin-top:8px;padding:10px 12px;">
+          <div style="font-size:12px;font-weight:800;color:var(--primary);margin-bottom:6px;">📏 فحص سريع لمسافة السيفون عن التهوية (Trap Arm — IPC Table 909.1)</div>
+          <div class="grid-2">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>قطر السيفون / الذراع (mm)</label>
+              <select id="vntArmDia" class="form-control">
+                <option value="32">Ø 32 mm (1¼" · ميل 2%)</option>
+                <option value="40">Ø 40 mm (1½" · ميل 2%)</option>
+                <option value="50" selected>Ø 50 mm (2" · ميل 2%)</option>
+                <option value="75">Ø 75 mm (3" · ميل 1%)</option>
+                <option value="110">Ø 110 mm (4" · ميل 1%)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>المسافة الفعلية للتهوية (م)</label>
+              <input type="number" id="vntArmDist" class="form-control ltr" value="2.0" min="0.05" max="15" step="0.1">
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="drPaneSump" style="display:none;">
@@ -1528,7 +1948,7 @@
   <div class="lightbox-inner" id="lightboxInner"></div>
 </div>
 
-<!-- STICKY RESULT BAR (V2.4) -->
+<!-- STICKY RESULT BAR (V3.2.1) -->
 <div class="calc-sticky-bar" id="calcStickyBar" aria-live="polite">
   <span class="calc-sticky-val" id="calcStickyVal"></span>
   <button class="calc-sticky-btn" id="btnStickyScroll">↓ للنتيجة</button>
@@ -1540,8 +1960,8 @@
 <!-- DEDICATED A4 PRINT SHEET -->
 <div id="printSheet" aria-hidden="true"></div>
 
-<script src="./data-seed.js?v=3.1.3"></script>
-<script src="./app-core.js?v=3.1.3"></script>
-<script src="./app-calcs.js?v=3.1.3"></script>
+<script src="./data-seed.js?v=3.2.1"></script>
+<script src="./app-core.js?v=3.2.1"></script>
+<script src="./app-calcs.js?v=3.2.1"></script>
 </body>
 </html>

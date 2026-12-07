@@ -1,4 +1,5 @@
-const CACHE_NAME = 'mep-field-companion-v3.1.3';
+const CACHE_NAME = 'mep-go-v3.2.1';
+const NETWORK_TIMEOUT_MS = 2500;
 const ASSETS = [
   './',
   './index.html',
@@ -25,13 +26,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function fetchWithTimeout(request, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const isCodeAsset = event.request.mode === 'navigate' || /\/(index\.html)?$|\.(html|css|js|json)$/i.test(url.pathname);
   if (isCodeAsset) {
     event.respondWith(
-      fetch(event.request).then((resp) => {
+      fetchWithTimeout(event.request, NETWORK_TIMEOUT_MS).then((resp) => {
         if (resp && resp.ok && resp.type === 'basic') {
           const copy = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));

@@ -1,6 +1,6 @@
 {
-  "name": "MEP Field Companion — دليل مهندس الميكانيكا",
-  "short_name": "MEP Guide",
+  "name": "MEP Go — by Tefa (دليل مهندس الميكانيكا)",
+  "short_name": "MEP Go",
   "description": "تطبيق ويب أوفلاين لمهندس الميكانيكا (موسوعة + أرشيف خبرات + قوائم استلام واختبارات + حاسبات + مشاريعي)",
   "start_url": "./",
   "scope": "./",
@@ -8,7 +8,7 @@
   "orientation": "portrait-primary",
   "dir": "rtl",
   "lang": "ar",
-  "theme_color": "#0f766e",
+  "theme_color": "#0b1120",
   "background_color": "#0b1120",
   "icons": [
     {

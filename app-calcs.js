@@ -8,6 +8,7 @@
   /* ==================== CALCULATORS ==================== */
   const CALC_LIST = [
     { id: 'units', name: '🔄 محول الوحدات', cat: 'general' },
+    { id: 'hangers', name: '🪝 حوامل وتحاميل', cat: 'general' },
     { id: 'duct', name: '📐 مقاس الدكت', cat: 'hvac' },
     { id: 'chw', name: '🧊 مواسير التشيلد', cat: 'hvac' },
     { id: 'load', name: '❄️ الحمل الحراري', cat: 'hvac' },
@@ -1182,7 +1183,7 @@
     const selL = stdSizes.find(s => s >= vL) || (Math.ceil(vL / 500) * 500);
     out.innerHTML = `<div style="background:var(--primary-soft);padding:10px;border-radius:10px;margin-top:6px;">
       <div style="font-size:12px;font-weight:800;color:var(--primary);">سعة خزان الضغط القياسية (Pressure Vessel)</div>
-      <div class="ltr" style="font-size:20px;font-weight:900;margin:2px 0;">${selL} L <span style="font-size:12.5px;font-weight:700;">(المحسوب ${Math.ceil(vL)} L)</span></div>
+      <div class="calc-main-val ltr" style="font-size:20px;font-weight:900;margin:2px 0;">${selL} L <span style="font-size:12.5px;font-weight:700;">(المحسوب ${Math.ceil(vL)} L)</span></div>
       <div style="font-size:11px;color:var(--text-muted);">ℹ️ تم التحويل تلقائياً للضغط المطلق (+1 bar): <span class="ltr">Pi=${pi.toFixed(1)} · Pu=${pu.toFixed(1)} · Pc=${pc.toFixed(1)} bar abs</span> (شحن الهواء الابتدائي ≈ <span class="ltr">${Math.max(0.2, pStartG - 0.3).toFixed(1)} bar gauge</span>).</div>
     </div>`;
   }
@@ -1225,6 +1226,7 @@
     const uGrp = document.getElementById('hwUsableGrp');
     if (uGrp) uGrp.style.display = hwMode === 'central' ? 'block' : 'none';
     calcHotWater();
+    if (typeof updateCalcStickyBar === 'function') setTimeout(updateCalcStickyBar, 30);
   }));
 
   function renderHwFixtures() {
@@ -1880,15 +1882,19 @@
     drSys = b.dataset.drsys;
     document.querySelectorAll('[data-drsys]').forEach(x => x.classList.toggle('active', x.dataset.drsys === drSys));
     renderDfuFixtures(); calcDrainage();
+    if (typeof updateCalcStickyBar === 'function') setTimeout(updateCalcStickyBar, 30);
   }));
 
   document.querySelectorAll('[data-drtab]').forEach(b => b.addEventListener('click', () => {
     drTab = b.dataset.drtab;
     document.querySelectorAll('[data-drtab]').forEach(x => x.classList.toggle('active', x.dataset.drtab === drTab));
     document.getElementById('drPaneDfu').style.display = drTab === 'dfu' ? 'block' : 'none';
+    document.getElementById('drPaneSlope').style.display = drTab === 'slope' ? 'block' : 'none';
+    document.getElementById('drPaneVent').style.display = drTab === 'vent' ? 'block' : 'none';
     document.getElementById('drPaneSump').style.display = drTab === 'sump' ? 'block' : 'none';
     document.getElementById('drPaneGrease').style.display = drTab === 'grease' ? 'block' : 'none';
     calcDrainage();
+    if (typeof updateCalcStickyBar === 'function') setTimeout(updateCalcStickyBar, 30);
   }));
   document.getElementById('grMethod').addEventListener('change', (e) => {
     document.getElementById('grSinkBox').style.display = e.target.value === 'sink' ? 'block' : 'none';
@@ -1938,9 +1944,412 @@
             <div class="calc-mini"><span>عمود التهوية (Vent · IPC 906)</span><strong class="ltr">Ø ${ventIn}" (${ventMm}mm)</strong><div style="font-size:10px;color:var(--text-muted);margin-top:2px;">${ventMode}</div></div>
             <div class="calc-mini"><span>الميل القياسي (IPC 704.1)</span><strong class="ltr">${bd.in <= 2.5 ? '2% (2 cm/m)' : bd.in <= 6 ? '1% (1 cm/m)' : '0.5% (0.5 cm/m)'}</strong></div>
             <div class="calc-mini"><span>طبة التسليك (Cleanout · IPC 708)</span><strong style="font-size:12px;">${coDist}</strong></div>
-            <div class="calc-mini" style="grid-column:1/-1;"><span>تحاميل UPVC (أفقي / رأسي · تيش) · قاعدة 10D</span><strong class="ltr">${bd.in <= 2 ? '105/210cm · Ø10' : bd.in <= 3 ? '135/270cm · Ø13' : bd.in <= 4 ? '150/300cm · Ø16' : bd.in <= 6 ? '180/360cm · Ø16' : '215/360cm · Ø16'}</strong></div>
+            <div class="calc-mini" style="grid-column:1/-1;"><span>تحاميل uPVC (IPC 308.5 · تيش وأكمون · بنطة هيلتي) · مسافة 10D</span><strong class="ltr">${bd.in <= 3 ? '80–100 / 150–200cm · M8 (بنطة 10)' : bd.in <= 4 ? '100–120 / 200–300cm · M10 (بنطة 12)' : '120 / 300cm · M12 (بنطة 15/16)'} · 10D = ${((st ? (st.in === 4 ? 110 : (st.in === 6 ? 160 : st.mm)) : 110) * 10 / 1000).toFixed(2)} m</strong></div>
           </div>
         </div>`;
+      return;
+    }
+
+    if (drTab === 'slope') {
+      const loc = document.getElementById('slLoc').value;
+      const dir = document.getElementById('slDir').value;
+      const diaMm = parseFloat(document.getElementById('slDia').value) || 110;
+      const diaCm = diaMm / 10;
+      const slopePct = parseFloat(document.getElementById('slSlope').value);
+      const lenM = parseFloat(document.getElementById('slLen').value);
+      const refElev = parseFloat(document.getElementById('slElev').value);
+      const pt = document.getElementById('slPt').value;
+      const datum = document.getElementById('slDatum').value;
+      const finishCm = parseFloat(document.getElementById('slFinish').value) || 0;
+      const ceilCm = parseFloat(document.getElementById('slCeil').value) || 40;
+
+      if (isNaN(slopePct) || slopePct <= 0 || isNaN(lenM) || lenM <= 0 || isNaN(refElev)) {
+        wrap.innerHTML = `<div class="layer-box" style="text-align:center;color:var(--text-muted);font-size:13px;">أدخل الطول والميل ومنسوب المرجع لحساب المنسوب والـ Invert Level.</div>`;
+        lastDrainSummary = ''; return;
+      }
+
+      const dropCm = lenM * slopePct; // since 1% = 1 cm per meter!
+      // Convert measured point to IL (Bottom/Invert)
+      const toIl = (val) => pt === 'il' ? val : (pt === 'cl' ? val - diaCm / 2 : val - diaCm);
+
+      let startIl, endIl, statusHtml = '';
+      if (loc === 'onslab') {
+        // Positive = above datum (FFL or SSL), drops downward along flow
+        const refIl = toIl(refElev);
+        if (dir === 'fwd') { startIl = refIl; endIl = refIl - dropCm; }
+        else { endIl = refIl; startIl = refIl + dropCm; }
+        const endIlSsl = datum === 'ffl' ? (endIl + finishCm) : endIl;
+        const endIlFfl = datum === 'ffl' ? endIl : (endIl - finishCm);
+        const startIlSsl = datum === 'ffl' ? (startIl + finishCm) : startIl;
+        const startIlFfl = datum === 'ffl' ? startIl : (startIl - finishCm);
+
+        if (endIlSsl < 0) {
+          const reqFill = Math.ceil(Math.abs(endIlSsl) + finishCm);
+          statusHtml = `<div class="warn-box" style="margin-top:8px;">🔴 <strong>تنبيه تكسير بلاطة:</strong> قاع الماسورة في النهاية نزل <bdi dir="ltr">${Math.abs(endIlSsl).toFixed(1)} cm</bdi> تحت الخرسانة (SSL) — تحتاج رفع تشطيب/ردم إجمالي ≈ <bdi dir="ltr">${reqFill} cm</bdi> أو تقصير المسار.</div>`;
+        } else if (endIlFfl < 0) {
+          statusHtml = `<div class="layer-box" style="margin-top:8px;font-size:12px;border:1px solid var(--accent);background:var(--accent-soft);">🟡 <strong>تحت وش السيراميك بـ <bdi dir="ltr">${Math.abs(endIlFfl).toFixed(1)} cm</bdi> (لكن فوق الخرسانة بـ <bdi dir="ltr">+${endIlSsl.toFixed(1)} cm</bdi>):</strong> آمن بدون تكسير خرسانة طالما سمك التشطيب <bdi dir="ltr">${finishCm} cm</bdi>.</div>`;
+        } else {
+          statusHtml = `<div class="layer-box" style="margin-top:8px;font-size:12px;border:1px solid rgba(21,128,61,0.3);background:var(--success-soft);">🟢 <strong>آمن تماماً فوق التشطيب والخرسانة:</strong> قاع النهاية <bdi dir="ltr">+${endIlFfl.toFixed(1)} cm</bdi> فوق FFL (<bdi dir="ltr">+${endIlSsl.toFixed(1)} cm</bdi> فوق الخرسانة SSL).</div>`;
+        }
+
+        const startCl = startIl + diaCm / 2, endCl = endIl + diaCm / 2;
+        const startTop = startIl + diaCm, endTop = endIl + diaCm;
+        const lowSlopeWarn = slopePct < 1.0 ? `<div class="layer-box" style="margin-top:6px;font-size:11.5px;border:1px solid var(--accent);background:var(--accent-soft);">⚠️ <strong>ميل أقل من 1% (<bdi dir="ltr">${slopePct}%</bdi>):</strong> يُلزم الاستلام بميزان قامة (Level) وتثبيت جيد لمنع الترخيم.</div>` : '';
+
+        // Live SVG Side Profile (On-Slab — Theme-Aware, Zero Clipping, Dual FFL & SSL Lines)
+        const pipeBad = endIlSsl < 0;
+        const pipeWarn = !pipeBad && endIlFfl < 0;
+        const pCol = pipeBad ? '#dc2626' : (pipeWarn ? '#d97706' : '#0f766e');
+        const pFill = pipeBad ? '#fee2e2' : (pipeWarn ? '#fef3c7' : '#ccfbf1');
+        const svgY0 = 46;
+        const svgY1 = pipeBad ? 106 : (pipeWarn ? 90 : Math.min(76, 46 + Math.min(28, dropCm * 1.4)));
+        const svgHtml = `<div class="svg-wrap" style="margin-bottom:8px;padding:8px;"><svg viewBox="0 0 360 128" style="direction:ltr;width:100%;max-width:440px;height:auto;display:block;margin:auto;font-family:system-ui,sans-serif;">
+          <text x="180" y="16" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text)">Ø${diaMm}mm · L=${lenM}m · S=${slopePct}% (ΔH = ${dropCm.toFixed(1)} cm)</text>
+          <line x1="18" y1="84" x2="342" y2="84" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <text x="20" y="79" text-anchor="start" font-size="9" fill="var(--text-muted)">FFL (التشطيب)</text>
+          <rect x="18" y="100" width="324" height="8" rx="2" fill="rgba(148,163,184,0.35)"/>
+          <line x1="18" y1="100" x2="342" y2="100" stroke="var(--text-muted)" stroke-width="1.5"/>
+          <text x="340" y="120" text-anchor="end" font-size="9" fill="var(--text-muted)">SSL الخرسانة (−${finishCm}cm)</text>
+          <line x1="36" y1="${svgY0}" x2="324" y2="${svgY1}" stroke="${pCol}" stroke-width="10" stroke-linecap="round"/>
+          <line x1="36" y1="${svgY0}" x2="324" y2="${svgY1}" stroke="${pFill}" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="36" cy="${svgY0}" r="3.5" fill="#0f766e"/><circle cx="324" cy="${svgY1}" r="3.5" fill="${pCol}"/>
+          <text x="20" y="34" text-anchor="start" font-size="10" font-weight="700" fill="var(--primary)">بداية IL: ${startIl >= 0 ? '+' : ''}${startIl.toFixed(1)}cm</text>
+          <text x="340" y="${Math.min(72, svgY1 - 12)}" text-anchor="end" font-size="10" font-weight="700" fill="${pCol}">نهاية IL: ${endIl >= 0 ? '+' : ''}${endIl.toFixed(1)}cm</text>
+        </svg></div>`;
+
+        const fmtCm = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} cm (${(v/100).toFixed(3)} m)`;
+        lastDrainSummary = `ميول صرف (فوق البلاطة · ${datum.toUpperCase()} · Ø${diaMm}mm): L=${lenM}m @ ${slopePct}% | هبوط ΔH=${dropCm.toFixed(1)}cm | بداية IL=${startIl.toFixed(1)}cm ← نهاية IL=${endIl.toFixed(1)}cm (فوق الخرسانة ${endIlSsl.toFixed(1)}cm)`;
+        wrap.innerHTML = `
+          <div class="calc-result">
+            ${svgHtml}
+            <div style="font-size:12px;color:var(--primary);font-weight:800;">نتيجة الميل والمناسيب (${dir === 'fwd' ? 'أمامي' : 'عكسي'} · مرجع ${datum.toUpperCase()})</div>
+            <div class="calc-main-val ltr">ΔH = ${dropCm.toFixed(1)} cm <span style="font-size:14px;font-weight:700;">| ${dir === 'fwd' ? 'نهاية IL' : 'بداية IL'}: ${dir === 'fwd' ? (endIl >= 0 ? '+' : '') + endIl.toFixed(1) : (startIl >= 0 ? '+' : '') + startIl.toFixed(1)} cm</span></div>
+            ${statusHtml}${lowSlopeWarn}
+            <div class="calc-sub-grid">
+              <div class="calc-mini"><span>البداية (IL / CL / TOP)</span><strong class="ltr" style="font-size:11.5px;">${startIl.toFixed(1)} / ${startCl.toFixed(1)} / ${startTop.toFixed(1)} cm</strong></div>
+              <div class="calc-mini"><span>النهاية (IL / CL / TOP)</span><strong class="ltr" style="font-size:11.5px;">${endIl.toFixed(1)} / ${endCl.toFixed(1)} / ${endTop.toFixed(1)} cm</strong></div>
+              <div class="calc-mini"><span>النهاية بالنسبة لـ FFL</span><strong class="ltr">${fmtCm(endIlFfl)}</strong></div>
+              <div class="calc-mini"><span>النهاية فوق الخرسانة SSL</span><strong class="ltr">${fmtCm(endIlSsl)}</strong></div>
+            </div>
+          </div>`;
+      } else {
+        // Under-Slab: refElev is distance DOWN from structural slab soffit (positive cm downwards)
+        // BOP (Bottom of Pipe) = TOP + diaCm; if user enters TOP -> BOP = ref + diaCm; CL -> ref + diaCm/2; IL/BOP -> ref
+        const toBopDown = (val) => pt === 'il' ? val : (pt === 'cl' ? val + diaCm / 2 : val + diaCm);
+        const refBop = toBopDown(refElev);
+        let startBop, endBop;
+        if (dir === 'fwd') { startBop = refBop; endBop = refBop + dropCm; }
+        else { endBop = refBop; startBop = refBop - dropCm; }
+        const startTop = startBop - diaCm, endTop = endBop - diaCm;
+        const startCl = startBop - diaCm / 2, endCl = endBop - diaCm / 2;
+        const clearance = ceilCm - endBop;
+
+        if (startTop < 0) {
+          statusHtml = `<div class="warn-box" style="margin-top:8px;">🔴 <strong>خطأ منسوب:</strong> أعلى الماسورة عند البداية داخل جوه البلاطة الخرسانية (<bdi dir="ltr">${startTop.toFixed(1)} cm</bdi>) — زوّد سقوط البداية!</div>`;
+        } else if (clearance < 0) {
+          statusHtml = `<div class="warn-box" style="margin-top:8px;">🔴 <strong>تعارض مع السقف المعلق (Clash):</strong> أسفل الماسورة (BOP = <bdi dir="ltr">${endBop.toFixed(1)} cm</bdi>) نزل تحت الجبس بـ <bdi dir="ltr">${Math.abs(clearance).toFixed(1)} cm</bdi>!</div>`;
+        } else if (clearance < 5) {
+          statusHtml = `<div class="layer-box" style="margin-top:8px;font-size:12px;border:1px solid var(--accent);background:var(--accent-soft);">🟡 <strong>خلوص ضيق جداً فوق الجبس (<bdi dir="ltr">${clearance.toFixed(1)} cm</bdi> فقط):</strong> راجع سماكة الشاسيه الصاج بتاع الجبس.</div>`;
+        } else {
+          statusHtml = `<div class="layer-box" style="margin-top:8px;font-size:12px;border:1px solid rgba(21,128,61,0.3);background:var(--success-soft);">🟢 <strong>آمن داخل السقف المعلق:</strong> فاضل خلوص <bdi dir="ltr">${clearance.toFixed(1)} cm</bdi> فوق الجبس (أقصى سقوط BOP = <bdi dir="ltr">${endBop.toFixed(1)} cm</bdi>).</div>`;
+        }
+        const lowSlopeWarn = slopePct < 1.0 ? `<div class="layer-box" style="margin-top:6px;font-size:11.5px;border:1px solid var(--accent);background:var(--accent-soft);">⚠️ <strong>ميل أقل من 1% (<bdi dir="ltr">${slopePct}%</bdi>):</strong> يُلزم الاستلام بميزان قامة (Level) وتثبيت جيد لمنع الترخيم.</div>` : '';
+
+        const clash = clearance < 0;
+        const pCol = clash ? '#dc2626' : (clearance < 5 ? '#d97706' : '#0f766e');
+        const pFill = clash ? '#fee2e2' : (clearance < 5 ? '#fef3c7' : '#ccfbf1');
+        const svgY0 = 42, svgY1 = clash ? 100 : Math.min(82, 42 + Math.min(38, dropCm * 1.4));
+        const svgHtml = `<div class="svg-wrap" style="margin-bottom:8px;padding:8px;"><svg viewBox="0 0 360 130" style="direction:ltr;width:100%;max-width:440px;height:auto;display:block;margin:auto;font-family:system-ui,sans-serif;">
+          <rect x="18" y="4" width="324" height="10" rx="2" fill="rgba(148,163,184,0.35)"/>
+          <line x1="18" y1="14" x2="342" y2="14" stroke="var(--text-muted)" stroke-width="1.5"/>
+          <text x="340" y="12" text-anchor="end" font-size="8.5" fill="var(--text-muted)">بطنية السقف الخرساني (0.0)</text>
+          <text x="180" y="29" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text)">Ø${diaMm}mm · L=${lenM}m · S=${slopePct}% (ΔH = ${dropCm.toFixed(1)} cm)</text>
+          <line x1="18" y1="92" x2="342" y2="92" stroke="${pCol}" stroke-width="2" stroke-dasharray="5,3"/>
+          <text x="20" y="110" text-anchor="start" font-size="9.5" font-weight="700" fill="${pCol}">حد السقف المعلق (${ceilCm} cm)</text>
+          <line x1="36" y1="${svgY0}" x2="324" y2="${svgY1}" stroke="${pCol}" stroke-width="10" stroke-linecap="round"/>
+          <line x1="36" y1="${svgY0}" x2="324" y2="${svgY1}" stroke="${pFill}" stroke-width="5" stroke-linecap="round"/>
+          <text x="20" y="${svgY0 + 20}" text-anchor="start" font-size="9.5" font-weight="700" fill="var(--text)">بداية BOP: -${startBop.toFixed(1)}cm</text>
+          <text x="340" y="122" text-anchor="end" font-size="9.5" font-weight="700" fill="${pCol}">نهاية BOP: -${endBop.toFixed(1)}cm</text>
+        </svg></div>`;
+
+        lastDrainSummary = `ميول صرف (تحت السقف المعلق · Ø${diaMm}mm): L=${lenM}m @ ${slopePct}% | هبوط ΔH=${dropCm.toFixed(1)}cm | سقوط بداية BOP=-${startBop.toFixed(1)}cm ← نهاية BOP=-${endBop.toFixed(1)}cm (خلوص جبس ${clearance.toFixed(1)}cm)`;
+        wrap.innerHTML = `
+          <div class="calc-result" style="${clash ? 'border-color:var(--danger);background:var(--danger-soft);' : ''}">
+            ${svgHtml}
+            <div style="font-size:12px;color:${clash ? 'var(--danger)' : 'var(--primary)'};font-weight:800;">نتيجة السقوط تحت السقف المعلق (${dir === 'fwd' ? 'أمامي' : 'عكسي'})</div>
+            <div class="calc-main-val ltr" style="${clash ? 'color:var(--danger);' : ''}">ΔH = ${dropCm.toFixed(1)} cm <span style="font-size:14px;font-weight:700;">| ${dir === 'fwd' ? 'سقوط النهاية BOP' : 'سقوط البداية BOP'}: -${dir === 'fwd' ? endBop.toFixed(1) : startBop.toFixed(1)} cm</span></div>
+            ${statusHtml}${lowSlopeWarn}
+            <div class="calc-sub-grid">
+              <div class="calc-mini"><span>البداية (TOP / CL / BOP)</span><strong class="ltr" style="font-size:11.5px;">-${startTop.toFixed(1)} / -${startCl.toFixed(1)} / -${startBop.toFixed(1)} cm</strong></div>
+              <div class="calc-mini"><span>النهاية (TOP / CL / BOP)</span><strong class="ltr" style="font-size:11.5px;">-${endTop.toFixed(1)} / -${endCl.toFixed(1)} / -${endBop.toFixed(1)} cm</strong></div>
+              <div class="calc-mini"><span>الخلوص المتبقي فوق الجبس</span><strong class="ltr" style="color:${clash ? 'var(--danger)' : 'var(--primary)'};">${clearance.toFixed(1)} cm</strong></div>
+              <div class="calc-mini"><span>الميل والهبوط الكلي</span><strong class="ltr">${slopePct}% · ${dropCm.toFixed(1)} cm (${(dropCm/100).toFixed(3)} m)</strong></div>
+            </div>
+          </div>`;
+      }
+      return;
+    }
+
+
+    if (drTab === 'vent') {
+      const mode = document.getElementById('vntMode').value;
+      const market = document.getElementById('vntMarket').value;
+      const drainDia = Number(document.getElementById('vntDrainDia').value) || 110;
+      const lenM = Math.max(0.5, parseFloat(document.getElementById('vntLen').value) || 10);
+      const lenFt = lenM / 0.3048;
+      const minFloorMm = market === 'eg50' ? 50 : 32;
+      const NOM = [32, 40, 50, 63, 75, 110, 160, 200];
+      const INCH_LBL = { 32:'1¼"', 40:'1½"', 50:'2"', 63:'2½"', 75:'3"', 110:'4"', 160:'6"', 200:'8"' };
+      const HANGER_SP = { 32:'50 سم', 40:'50 سم', 50:'50–80 سم', 63:'70–80 سم', 75:'80–100 سم', 110:'100–120 سم', 160:'120–160 سم', 200:'150–200 سم' };
+      const nextNom = (mm) => {
+        const idx = NOM.indexOf(mm);
+        if (idx === -1) return NOM.find(x => x > mm) || 200;
+        // In Egypt market, jump 50 -> 75 (63mm uPVC/PP is rare in drainage)
+        if (market === 'eg50' && mm === 50) return 75;
+        return NOM[Math.min(NOM.length - 1, idx + 1)];
+      };
+      const pickNom = (minMm) => {
+        const list = market === 'eg50' ? [50, 75, 110, 160, 200] : NOM;
+        return list.find(x => x >= Math.max(minMm, minFloorMm)) || 200;
+      };
+      const halfDrainBase = (d) => {
+        // IPC half-diameter rule mapped to standard nominal sizes
+        const map = { 50: 32, 75: 40, 110: 50, 160: 75, 200: 110 };
+        return pickNom(map[d] || Math.ceil(d / 2));
+      };
+
+      // Trap Arm quick check (IPC Table 909.1 + 909.3 2D min)
+      const armDia = Number(document.getElementById('vntArmDia').value) || 50;
+      const armDist = parseFloat(document.getElementById('vntArmDist').value) || 0;
+      const ARM_MAX = { 32: 1.52, 40: 1.83, 50: 2.44, 75: 3.66, 110: 4.88 };
+      const armMaxM = ARM_MAX[armDia] || 2.44;
+      const armMinM = +(2 * armDia / 1000).toFixed(2);
+      let armBadge = '';
+      if (armDist < armMinM) {
+        armBadge = `<span style="color:var(--danger);font-weight:800;">⛔ قريب جدًا (أقل من 2D = ${armMinM}m · Crown Venting ممنوع — IPC 909.3)</span>`;
+      } else if (armDist <= armMaxM) {
+        armBadge = `<span style="color:var(--primary);font-weight:800;">✅ آمن (${armDist.toFixed(2)}m ≤ ${armMaxM}m · IPC Table 909.1)</span>`;
+      } else {
+        armBadge = `<span style="color:var(--danger);font-weight:800;">⚠️ تعدّى الحد (${armDist.toFixed(2)}m > ${armMaxM}m) — يلزم تهوية أقرب أو تكبير ذراع الصرف</span>`;
+      }
+
+      let mainDia = 50, mainTitle = '', subRows = [], notes = [], badgeColor = 'var(--primary)', svgHtml = '';
+
+      if (mode === 'branch' || mode === 'circuit') {
+        const baseDia = halfDrainBase(drainDia);
+        const upsized = lenM > 12.192;
+        mainDia = upsized ? nextNom(baseDia) : baseDia;
+
+        if (mode === 'branch') {
+          mainTitle = `قطر التهوية المطلوب: Ø ${mainDia} mm (${INCH_LBL[mainDia]})`;
+          subRows.push(['القطر الأساسي (½ الصرف)', `Ø ${baseDia} mm (${INCH_LBL[baseDia]})`]);
+          subRows.push(['قاعدة الطول > 12.2 م (IPC 906.2)', upsized ? `⚠️ عدّى 12.2م ← اتكبّر نمرة لكامل الخط` : `✅ ضمن 12.2م (لا يلزم تكبير)`]);
+          subRows.push(['الارتفاع فوق الفيضان (IPC 905.4)', '≥ 15 سم (6") فوق أعلى حافة جهاز']);
+          subRows.push(['التحميل والميل (IPC 905.2)', `أفيزان كل ${HANGER_SP[mainDia]} · ميل 0.5–1% لفوق`]);
+          notes.push('الربط على الخط الأفقي يكون فوق المنتصف (Above Centerline — IPC 905.3).');
+          notes.push('مسموح بـ AAV (ASSE 1051) هنا في الأماكن الضيقة بشرط وجود عمود تهوية رئيسي واحد مفتوح للهواء الخارجي في المبنى.');
+        } else {
+          const fixN = Math.max(2, parseInt(document.getElementById('vntCirFix').value, 10) || 8);
+          const wcN = Math.max(0, parseInt(document.getElementById('vntCirWc').value, 10) || 0);
+          const hasUpper = document.getElementById('vntCirUpper').value === 'yes';
+          const circuitsNeeded = Math.ceil(fixN / 8);
+          const needRelief = wcN >= 4 && hasUpper;
+          mainTitle = `Circuit Vent: Ø ${mainDia} mm (${INCH_LBL[mainDia]})` + (circuitsNeeded > 1 ? ` × ${circuitsNeeded} دوائر` : '');
+          subRows.push(['عدد دوائر التهوية المطلوبة (≤ 8 أجهزة/دائرة)', `${circuitsNeeded} دائرة (${fixN} جهاز إجمالي — IPC 914.1)`]);
+          subRows.push(['مكان ربط الـ Circuit Vent (IPC 914.2)', 'بين أبعد جهازين في أول الخط (Upstream)']);
+          subRows.push(['الـ Relief Vent (IPC 914.4)', needRelief ? `⚠️ إلزامي (Ø ${mainDia} mm · ≥ 4 WCs + أدوار أعلى)` : '✅ غير مطلوب (لا يوجد أدوار أعلى أو أقل من 4 WCs)']);
+          subRows.push(['قاعدة الطول > 12.2 م (IPC 906.2)', upsized ? `⚠️ طول ${lenM}م > 12.2م ← اتكبّر إلى Ø ${mainDia} mm` : `✅ طول ${lenM}م ≤ 12.2م`]);
+          notes.push('خط الـ Circuit Vent ممنوع يستقبل أي صرف مياه (Dry Vent فقط)، ويرتفع ≥ 15 سم فوق أعلى حافة فيضان قبل المشي أفقي.');
+          notes.push(`التحميل والميل: أفيزان عادية كل ${HANGER_SP[mainDia]} بميل 0.5–1% لفوق في اتجاه العمود (بدون قطاعات حديد ثقيلة).`);
+        }
+
+        svgHtml = `<svg viewBox="0 0 640 205" style="direction:ltr;width:100%;height:auto;" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0" y="0" width="640" height="205" rx="10" fill="var(--surface-2)"/>
+          <!-- Flood level rim dashed line -->
+          <line x1="24" y1="78" x2="616" y2="78" stroke="var(--danger)" stroke-width="1.3" stroke-dasharray="5,4"/>
+          <text x="610" y="71" text-anchor="end" font-size="10.5" font-weight="800" fill="var(--danger)">Flood Level Rim (أعلى حافة فيضان)</text>
+          <!-- Vent Header sloping UP towards stack -->
+          <line x1="145" y1="42" x2="545" y2="30" stroke="var(--primary)" stroke-width="4" stroke-linecap="round"/>
+          <text x="345" y="23" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">Dry Vent Ø${mainDia}mm (ميل 0.5–1% لفوق ↗ · L=${lenM}m)</text>
+          <!-- +15 cm clearance callout -->
+          <line x1="168" y1="42" x2="168" y2="78" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="176" y="64" text-anchor="start" font-size="10.5" font-weight="800" fill="var(--accent)">≥ 15 سم (6")</text>
+          <!-- Vertical vent riser from above centerline -->
+          <line x1="145" y1="42" x2="145" y2="144" stroke="var(--primary)" stroke-width="4"/>
+          <!-- Main Vent/Drain Stack on right -->
+          <line x1="545" y1="16" x2="545" y2="188" stroke="var(--text)" stroke-width="6"/>
+          <text x="556" y="108" text-anchor="start" font-size="10.5" font-weight="800" fill="var(--text)">Stack</text>
+          <!-- Horizontal Drain Pipe sloping DOWN -->
+          <line x1="65" y1="144" x2="545" y2="162" stroke="var(--text)" stroke-width="6" stroke-linecap="round"/>
+          <text x="330" y="182" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">خط الصرف الأفقي Ø${drainDia}mm (الربط Above Centerline)</text>
+          <!-- Fixture markers -->
+          <circle cx="95" cy="145" r="7" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+          <text x="95" y="128" text-anchor="middle" font-size="10" font-weight="800" fill="var(--text)">${mode === 'circuit' ? 'أبعد #1' : 'الجهاز'}</text>
+          ${mode === 'circuit' ? `<circle cx="195" cy="149" r="7" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/><text x="195" y="132" text-anchor="middle" font-size="10" font-weight="800" fill="var(--text)">#2</text><circle cx="295" cy="153" r="7" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/><text x="295" y="136" text-anchor="middle" font-size="10" font-weight="800" fill="var(--text)">#3..8</text><text x="145" y="196" text-anchor="middle" font-size="10" font-weight="800" fill="var(--primary)">الربط بين أبعد جهازين (IPC 914.2)</text>` : ''}
+        </svg>`;
+      } else if (mode === 'wet') {
+        const dfu = Math.max(1, parseInt(document.getElementById('vntWetDfu').value, 10) || 6);
+        const grp = parseInt(document.getElementById('vntWetGrp').value, 10) || 1;
+        const validWet = dfu <= 12 && grp <= 2;
+        const wetMmRaw = dfu <= 1 ? 40 : dfu <= 4 ? 50 : dfu <= 6 ? 63 : dfu <= 12 ? 75 : 110;
+        const wetMm = market === 'eg50' ? (wetMmRaw <= 50 ? 50 : wetMmRaw <= 75 ? 75 : 110) : wetMmRaw;
+        const dryBase = halfDrainBase(drainDia);
+        const dryMm = lenM > 12.192 ? nextNom(dryBase) : dryBase;
+        mainDia = wetMm;
+        badgeColor = validWet ? 'var(--primary)' : 'var(--danger)';
+        mainTitle = validWet
+          ? `Wet Vent: Ø ${wetMm} mm (${INCH_LBL[wetMm]}) · Dry Vent: Ø ${dryMm} mm`
+          : `⛔ خارج حدود Wet Vent (${dfu} DFU / ${grp} مجموعات)`;
+        subRows.push(['قطر الجزء الرطب (IPC Table 912.3)', validWet ? `Ø ${wetMm} mm (${INCH_LBL[wetMm]}) لـ ${dfu} DFU` : 'تجاوز الحد الأقصى (12 DFU أو مجموعتين)']);
+        subRows.push(['قطر الـ Dry Vent فوقه (IPC 912.3 & 906.2)', `Ø ${dryMm} mm (${INCH_LBL[dryMm]}) لطول ${lenM}م`]);
+        subRows.push(['الشرط المعماري (IPC 912.1)', grp <= 2 ? '✅ ضمن مجموعتين حمام في نفس الدور' : '⛔ ممنوع: أكثر من مجموعتين أو أدوار مختلفة']);
+        subRows.push(['توصيل الأجهزة', 'كل جهاز يتربط بشكل مستقل على الـ Wet Vent + قطع صرف (Table 706.3)']);
+        notes.push(validWet
+          ? 'في التهوية الرطبة، خط صرف الحوض المكبّر يشتغل صرف للحوض + تهوية لباقي الحمام (قاعدة/بانيو/بيبة).'
+          : 'الحل: قسّم الحمامات لفرعين منفصلين أو استخدم Circuit Vent / Individual Vent بدلاً من Wet Vent.');
+        svgHtml = `<svg viewBox="0 0 640 190" style="direction:ltr;width:100%;height:auto;" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0" y="0" width="640" height="190" rx="10" fill="var(--surface-2)"/>
+          <line x1="120" y1="22" x2="120" y2="95" stroke="var(--primary)" stroke-width="4"/>
+          <text x="132" y="45" text-anchor="start" font-size="11" font-weight="800" fill="var(--primary)">Dry Vent Ø${dryMm}mm (فوق الحوض)</text>
+          <rect x="46" y="75" width="52" height="24" rx="6" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+          <text x="72" y="91" text-anchor="middle" font-size="10" font-weight="800" fill="var(--text)">حوض</text>
+          <line x1="98" y1="95" x2="120" y2="95" stroke="var(--text)" stroke-width="3.5"/>
+          <line x1="120" y1="95" x2="120" y2="148" stroke="var(--accent)" stroke-width="6"/>
+          <line x1="120" y1="148" x2="540" y2="156" stroke="var(--accent)" stroke-width="6" stroke-linecap="round"/>
+          <text x="330" y="136" text-anchor="middle" font-size="11" font-weight="800" fill="var(--accent)">منطقة الـ Wet Vent (Ø${wetMm}mm · مياه + هواء معاً · ≤ 12 DFU)</text>
+          <circle cx="290" cy="151" r="7" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+          <text x="290" y="175" text-anchor="middle" font-size="10" font-weight="800" fill="var(--text)">بيبة / دش</text>
+          <circle cx="430" cy="154" r="7" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+          <text x="430" y="175" text-anchor="middle" font-size="10" font-weight="800" fill="var(--text)">قاعدة WC</text>
+          <line x1="540" y1="22" x2="540" y2="178" stroke="var(--text)" stroke-width="6"/>
+          <text x="552" y="102" text-anchor="start" font-size="10.5" font-weight="800" fill="var(--text)">Stack</text>
+        </svg>`;
+      } else if (mode === 'stack') {
+        const dfu = Math.max(1, parseInt(document.getElementById('vntStackDfu').value, 10) || 120);
+        const floors = Math.max(1, parseInt(document.getElementById('vntStackFloors').value, 10) || 6);
+        // Official IPC 2021 Table 906.1 (Stack mm -> rows of [maxDfu, { ventMm: maxLenFt }])
+        const T906_1 = {
+          50:  [[12, {32:30, 40:75, 50:200}], [20, {32:26, 40:50, 50:150}]],
+          75:  [[10, {40:42, 50:150, 63:360, 75:1040}], [21, {40:32, 50:110, 63:270, 75:810}], [53, {40:27, 50:94, 63:230, 75:680}], [102, {40:25, 50:86, 63:210, 75:620}]],
+          110: [[43, {50:35, 63:85, 75:250, 110:980}], [140, {50:27, 63:65, 75:200, 110:750}], [320, {50:23, 63:55, 75:170, 110:640}], [540, {50:21, 63:50, 75:150, 110:580}]],
+          160: [[500, {75:33, 110:130, 160:1000}], [1100, {75:26, 110:100, 160:780}], [2000, {75:22, 110:84, 160:660}], [2900, {75:20, 110:77, 160:600}]],
+          200: [[1800, {110:31, 160:240, 200:940}], [3400, {110:24, 160:190, 200:729}], [5600, {110:20, 160:160, 200:610}], [7600, {110:18, 160:140, 200:560}]]
+        };
+        const rows = T906_1[drainDia] || T906_1[110];
+        const row = rows.find(r => dfu <= r[0]) || rows[rows.length - 1];
+        const minHalf = halfDrainBase(drainDia);
+        const candidates = Object.keys(row[1]).map(Number).sort((a,b) => a - b);
+        let picked = null, maxAllowedM = 0;
+        for (const vMm of candidates) {
+          if (vMm < minHalf) continue;
+          if (market === 'eg50' && vMm === 63) continue;
+          if (lenFt <= row[1][vMm]) { picked = vMm; maxAllowedM = +(row[1][vMm] * 0.3048).toFixed(1); break; }
+        }
+        if (!picked) {
+          picked = drainDia;
+          maxAllowedM = +(row[1][candidates[candidates.length - 1]] * 0.3048).toFixed(1);
+        }
+        mainDia = picked;
+        const needVentStack = floors >= 5;
+        const needRelief10 = floors > 10;
+        const tenD = +(10 * drainDia / 1000).toFixed(2);
+        mainTitle = `عمود التهوية (IPC 906.1): Ø ${mainDia} mm (${INCH_LBL[mainDia]})`;
+        subRows.push(['إلزامية Vent Stack مستقل (IPC 904.2)', needVentStack ? `⚠️ إلزامي (${floors} أدوار ≥ 5 أدوار)` : `✅ يكفي Stack Vent (${floors} أدوار — أقل من 5)`]);
+        subRows.push(['أقصى طول مسموح للقطر المختار', `حتى ${maxAllowedM} م (طولك ${lenM} م · ${dfu} DFU)`]);
+        subRows.push(['ربط القاعدة (IPC 904.4)', `تحت أوطى فرع أفقي أو داخل 10D (≤ ${tenD}م من القاعدة)`]);
+        subRows.push(['Relief Vent للمباني العالية (IPC 908)', needRelief10 ? `⚠️ مطلوب Relief Vent كل 10 أدوار بقطر Ø ${mainDia} mm` : '✅ غير مطلوب (≤ 10 أدوار)']);
+        notes.push('انتبه للفرق عند قاعدة العمود: فرع الصرف الأفقي يتربط بعد 10D (IPC 704.3)، بينما قاعدة عمود التهوية تتربط داخل 10D (IPC 904.4) لتنفيس الضغط الموجب.');
+        notes.push('نهاية السطح (IPC 903.5): تبعد أفقياً ≥ 3 م عن أي شباك أو باب أو سحب تكييف، أو تعلى فوقه بـ ≥ 90 سم.');
+        svgHtml = `<svg viewBox="0 0 640 200" style="direction:ltr;width:100%;height:auto;" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0" y="0" width="640" height="200" rx="10" fill="var(--surface-2)"/>
+          <line x1="20" y1="36" x2="620" y2="36" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4,4"/>
+          <text x="612" y="28" text-anchor="end" font-size="10.5" font-weight="800" fill="var(--text-muted)">السطح (≥ 3m عن أي شباك / Fresh Air)</text>
+          <!-- Drainage Stack -->
+          <line x1="220" y1="20" x2="220" y2="152" stroke="var(--text)" stroke-width="7"/>
+          <path d="M220 152 Q220 166 236 166 L590 166" fill="none" stroke="var(--text)" stroke-width="7" stroke-linecap="round"/>
+          <text x="208" y="96" text-anchor="end" font-size="11" font-weight="800" fill="var(--text)">Drain Stack Ø${drainDia}</text>
+          <!-- Vent Stack -->
+          <line x1="330" y1="20" x2="330" y2="166" stroke="var(--primary)" stroke-width="4.5"/>
+          <text x="342" y="96" text-anchor="start" font-size="11" font-weight="800" fill="var(--primary)">Vent Stack Ø${mainDia}</text>
+          <!-- 10D zone bracket -->
+          <line x1="220" y1="184" x2="365" y2="184" stroke="var(--accent)" stroke-width="1.6"/>
+          <text x="292" y="196" text-anchor="middle" font-size="10" font-weight="800" fill="var(--accent)">ربط التهوية داخل ≤ 10D (${tenD}m)</text>
+          <!-- Downstream horizontal branch after 10D -->
+          <line x1="470" y1="125" x2="470" y2="166" stroke="var(--danger)" stroke-width="4"/>
+          <text x="470" y="116" text-anchor="middle" font-size="10" font-weight="800" fill="var(--danger)">فرع صرف بعد 10D</text>
+        </svg>`;
+      } else {
+        // Sump Vent — IPC Table 906.5.1
+        const gpm = Math.max(10, parseFloat(document.getElementById('vntSumpGpm').value) || 80);
+        const fitMult = parseFloat(document.getElementById('vntSumpFit').value) || 1.5;
+        const eqLenM = +(lenM * fitMult).toFixed(1);
+        const eqLenFt = eqLenM / 0.3048;
+        // [maxGpm, { ventMm: maxEqLenFt (9999 = No limit) }]
+        const T906_5 = [
+          [20,  {32:9999, 40:9999, 50:9999, 75:9999, 110:9999}],
+          [40,  {32:72,   40:160,  50:9999, 75:9999, 110:9999}],
+          [60,  {32:31,   40:75,   50:270,  75:9999, 110:9999}],
+          [80,  {32:16,   40:41,   50:150,  75:9999, 110:9999}],
+          [100, {32:10,   40:25,   50:97,   75:9999, 110:9999}],
+          [150, {40:10,   50:44,   75:370,  110:9999}],
+          [200, {50:20,   75:210,  110:9999}],
+          [250, {50:10,   75:132,  110:9999}],
+          [300, {75:10,   110:380}],
+          [400, {110:210, 160:9999}]
+        ];
+        const row = T906_5.find(r => gpm <= r[0]) || T906_5[T906_5.length - 1];
+        const cands = Object.keys(row[1]).map(Number).sort((a,b) => a - b);
+        let picked = 110, maxAllowedFt = 9999;
+        for (const vMm of cands) {
+          if (vMm < minFloorMm) continue;
+          if (eqLenFt <= row[1][vMm]) { picked = vMm; maxAllowedFt = row[1][vMm]; break; }
+        }
+        mainDia = picked;
+        const maxTxt = maxAllowedFt >= 9999 ? 'مفتوح (> 150 م)' : `حتى ${(maxAllowedFt * 0.3048).toFixed(1)} م مكافئ`;
+        mainTitle = `تهوية البيارة (IPC 906.5.1): Ø ${mainDia} mm (${INCH_LBL[mainDia]})`;
+        subRows.push(['تصرف الطلمبة المحسوب', `${gpm} GPM (${(gpm * 0.0631).toFixed(2)} L/s)`]);
+        subRows.push(['الطول المكافئ (شامل فواقد القطع)', `${eqLenM} م (${lenM} م × ${fitMult})`]);
+        subRows.push(['الحد الأقصى للقطر المختار', maxTxt]);
+        subRows.push(['غطاء البيارة والـ AAV', '⛔ ممنوع AAV نهائياً · إلزامي غطاء Gastight بجوان']);
+        notes.push('فتحة التهوية تركب في أعلى نقطة بجنب البيارة فوق منسوب High Water Alarm، وتميل 0.5–1% لفوق لتصريف التكثيف.');
+        notes.push('في حالة طلمبتين (1 Duty + 1 Standby) احسب على طلمبة واحدة؛ ولو شغالين معاً في الذروة احسب على مجموع التصرفين.');
+        svgHtml = `<svg viewBox="0 0 640 195" style="direction:ltr;width:100%;height:auto;" xmlns="http://www.w3.org/2000/svg">
+          <rect x="0" y="0" width="640" height="195" rx="10" fill="var(--surface-2)"/>
+          <!-- Sump Pit Box -->
+          <rect x="60" y="72" width="190" height="108" rx="6" fill="var(--surface)" stroke="var(--text)" stroke-width="2.5"/>
+          <!-- Gastight Cover -->
+          <line x1="52" y1="72" x2="258" y2="72" stroke="var(--danger)" stroke-width="4.5"/>
+          <text x="155" y="62" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">غطاء محكم Gastight بجوان</text>
+          <!-- Water level -->
+          <rect x="63" y="122" width="184" height="55" fill="var(--info)" fill-opacity="0.22"/>
+          <line x1="63" y1="112" x2="247" y2="112" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="4,3"/>
+          <text x="155" y="106" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--accent)">High Water Alarm</text>
+          <!-- Pump -->
+          <rect x="122" y="138" width="50" height="36" rx="6" fill="var(--primary)"/>
+          <text x="147" y="160" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${gpm} GPM</text>
+          <!-- Vent Pipe from top side above HWA -->
+          <path d="M250 88 L360 88 L360 28 L575 28" fill="none" stroke="var(--primary)" stroke-width="4.5" stroke-linecap="round"/>
+          <text x="468" y="20" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">Sump Vent Ø${mainDia}mm ← للهواء الخارجي (ممنوع AAV)</text>
+          <text x="372" y="68" text-anchor="start" font-size="10" font-weight="700" fill="var(--text-muted)">فوق HWA · L_eq = ${eqLenM}m</text>
+          <text x="468" y="135" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text)">يعادل الضغط الموجب (+P) وقت الملء</text>
+          <text x="468" y="153" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text)">والسالب (-P) وقت تشغيل الغاطس</text>
+        </svg>`;
+      }
+
+      resEl.innerHTML = `<div class="calc-result">
+        <div style="font-size:12px;color:var(--text-muted);font-weight:700;">نتيجة تصميم التهوية (IPC Chapter 9)</div>
+        <div class="calc-main-val" style="color:${badgeColor};">${mainTitle}</div>
+        <div class="calc-sub-grid">
+          ${subRows.map(r => `<div class="calc-mini"><span>${r[0]}</span><strong>${r[1]}</strong></div>`).join('')}
+        </div>
+        <div class="layer-box" style="margin-top:8px;padding:8px 10px;font-size:12px;">
+          <strong>📏 فحص مسافة السيفون (Trap Arm Ø${armDia}mm):</strong> ${armBadge}
+        </div>
+        <div class="svg-wrap" style="margin-top:8px;">${svgHtml}</div>
+        <div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);line-height:1.6;">
+          ${notes.map(n => `<div>• ${n}</div>`).join('')}
+        </div>
+      </div>`;
       return;
     }
 
@@ -2009,7 +2418,81 @@
         </div>
       </div>`;
   }
-  ['drOcc', 'drSlope', 'drStories', 'spType', 'spQ', 'spMin', 'spDepth', 'spStat', 'grDrain', 'grL', 'grW', 'grD', 'grQty', 'grExtra', 'grDfu'].forEach(id => {
+  let slChain = [];
+  function renderSlChain() {
+    const box = document.getElementById('slChainList');
+    const clr = document.getElementById('btnSlClearChain');
+    if (!box) return;
+    if (!slChain.length) { box.innerHTML = ''; if (clr) clr.style.display = 'none'; return; }
+    if (clr) clr.style.display = 'inline-flex';
+    const totL = slChain.reduce((a, s) => a + s.len, 0);
+    const totH = slChain.reduce((a, s) => a + s.drop, 0);
+    box.innerHTML = `<div class="layer-box" style="font-size:12px;line-height:1.55;">
+      <div style="font-weight:800;color:var(--primary);margin-bottom:4px;">🔗 سلسلة المسار (${slChain.length} مقاطع · إجمالي <bdi dir="ltr">L=${totL.toFixed(1)}m · ΔH=${totH.toFixed(1)}cm</bdi>):</div>
+      ${slChain.map((s, i) => `<div class="ltr" style="font-size:11.5px;">#${i+1}: Ø${s.dia}mm · ${s.len}m @ ${s.slope}% (ΔH ${s.drop.toFixed(1)}cm) | ${s.from.toFixed(1)} → ${s.to.toFixed(1)} cm</div>`).join('')}
+    </div>`;
+  }
+  function syncSlUi() {
+    const loc = document.getElementById('slLoc').value;
+    const dir = document.getElementById('slDir').value;
+    document.getElementById('slDatumGrp').style.display = loc === 'onslab' ? 'block' : 'none';
+    document.getElementById('slFinishGrp').style.display = loc === 'onslab' ? 'block' : 'none';
+    document.getElementById('slCeilGrp').style.display = loc === 'underslab' ? 'block' : 'none';
+    document.getElementById('lblSlRefElev').textContent = loc === 'onslab'
+      ? (dir === 'fwd' ? 'منسوب البداية (سم)' : 'منسوب النهاية الثابت (سم)')
+      : (dir === 'fwd' ? 'سقوط البداية أسفل البلاطة (سم)' : 'سقوط النهاية الثابت أسفل البلاطة (سم)');
+  }
+  document.getElementById('slDia').addEventListener('change', (e) => {
+    const d = Number(e.target.value);
+    const defS = d <= 50 ? 2.0 : (d <= 160 ? 1.0 : 0.5);
+    document.getElementById('slSlope').value = defS;
+    if (typeof persistSingleCalcInput === 'function') persistSingleCalcInput(document.getElementById('slSlope'));
+    calcDrainage();
+  });
+  document.querySelectorAll('[data-slpreset]').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('slSlope').value = b.dataset.slpreset;
+    if (typeof persistSingleCalcInput === 'function') persistSingleCalcInput(document.getElementById('slSlope'));
+    calcDrainage();
+  }));
+  document.getElementById('slLoc').addEventListener('change', () => { slChain = []; renderSlChain(); syncSlUi(); calcDrainage(); });
+  document.getElementById('slDir').addEventListener('change', () => { syncSlUi(); calcDrainage(); });
+  document.getElementById('btnSlAddSeg').addEventListener('click', () => {
+    const loc = document.getElementById('slLoc').value;
+    const dir = document.getElementById('slDir').value;
+    const dia = Number(document.getElementById('slDia').value) || 110;
+    const slope = parseFloat(document.getElementById('slSlope').value) || 1;
+    const len = parseFloat(document.getElementById('slLen').value) || 0;
+    const elev = parseFloat(document.getElementById('slElev').value);
+    if (len <= 0 || isNaN(elev)) return showToast('أدخل طول ومنسوب صحيح أولاً');
+    const drop = len * slope;
+    const nextElev = loc === 'onslab' ? (dir === 'fwd' ? elev - drop : elev + drop) : (dir === 'fwd' ? elev + drop : elev - drop);
+    slChain.push({ dia, slope, len, drop, from: elev, to: nextElev });
+    document.getElementById('slElev').value = +nextElev.toFixed(1);
+    renderSlChain(); calcDrainage();
+    showToast(`تمت إضافة المقطع #${slChain.length} ونقل المنسوب (${nextElev.toFixed(1)} cm) ✅`);
+  });
+  document.getElementById('btnSlClearChain').addEventListener('click', () => { slChain = []; renderSlChain(); showToast('تم مسح السلسلة'); });
+  syncSlUi();
+
+  function syncVntUi() {
+    const m = document.getElementById('vntMode').value;
+    document.getElementById('vntDrainGrp').style.display = m === 'sump' ? 'none' : 'block';
+    document.getElementById('vntCircuitBox').style.display = m === 'circuit' ? 'block' : 'none';
+    document.getElementById('vntWetBox').style.display = m === 'wet' ? 'block' : 'none';
+    document.getElementById('vntStackBox').style.display = m === 'stack' ? 'block' : 'none';
+    document.getElementById('vntSumpBox').style.display = m === 'sump' ? 'block' : 'none';
+    const dLbl = document.getElementById('vntDrainLbl');
+    if (dLbl) dLbl.textContent = m === 'stack' ? 'قطر عمود الصرف (Drain Stack mm)' : (m === 'wet' ? 'أكبر قطر صرف في المجموعة (للـ Dry Vent)' : 'قطر ماسورة الصرف المخدومة (mm)');
+  }
+  document.getElementById('vntMode').addEventListener('change', () => { syncVntUi(); calcDrainage(); if (typeof updateCalcStickyBar === 'function') setTimeout(updateCalcStickyBar, 30); });
+  ['vntMarket', 'vntDrainDia', 'vntLen', 'vntCirFix', 'vntCirWc', 'vntCirUpper', 'vntWetDfu', 'vntWetGrp', 'vntStackDfu', 'vntStackFloors', 'vntSumpGpm', 'vntSumpFit', 'vntArmDia', 'vntArmDist'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.addEventListener('input', calcDrainage); el.addEventListener('change', calcDrainage); }
+  });
+  syncVntUi();
+
+
+  ['drOcc', 'drSlope', 'drStories', 'slSlope', 'slLen', 'slElev', 'slPt', 'slDatum', 'slFinish', 'slCeil', 'spType', 'spQ', 'spMin', 'spDepth', 'spStat', 'grDrain', 'grL', 'grW', 'grD', 'grQty', 'grExtra', 'grDfu'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => { if (id === 'drOcc') renderDfuFixtures(); calcDrainage(); });
     document.getElementById(id).addEventListener('change', () => { if (id === 'drOcc') renderDfuFixtures(); calcDrainage(); });
   });
@@ -2128,7 +2611,7 @@
     const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const blob = new Blob([bytes], { type: mime });
     const filename = `MEP_Duct_MTO_${new Date().toISOString().slice(0, 10)}.xlsx`;
-    const res = await shareOrDownloadFile(blob, filename, mime, 'حصر كميات الصاج والعزل (Duct MTO)', 'ملف إكسل حصر الصاج من MEP Field Companion', preferShare);
+    const res = await shareOrDownloadFile(blob, filename, mime, 'حصر كميات الصاج والعزل (Duct MTO)', 'ملف إكسل حصر الصاج من MEP Go — by Tefa', preferShare);
     if (res === 'shared') showToast('تمت مشاركة ملف الإكسل (.xlsx) ✅');
     else if (res === 'downloaded') showToast('تم تنزيل شيت الإكسل (.xlsx) ✅');
   }
@@ -3145,35 +3628,35 @@
       } else {
         arrows.push('<text x="120" y="192" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--info)">سحب راجع (Return Air)</text>');
       }
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 205" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-        <defs><linearGradient id="sqF" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient><linearGradient id="sqB" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient></defs>
-        <rect x="52" y="32" width="136" height="136" rx="4" fill="url(#sqF)" stroke="#64748b" stroke-width="2"/>
-        <rect x="64" y="44" width="112" height="112" fill="url(#sqB)" stroke="#475569" stroke-width="1.3"/>
-        <rect x="77" y="57" width="86" height="86" fill="url(#sqF)" stroke="#475569" stroke-width="1.3"/>
-        <rect x="90" y="70" width="60" height="60" fill="url(#sqB)" stroke="#475569" stroke-width="1.3"/>
-        <rect x="103" y="83" width="34" height="34" fill="url(#sqF)" stroke="#475569" stroke-width="1.2"/>
-        <line x1="52" y1="32" x2="103" y2="83" stroke="#64748b" stroke-width="1" opacity="0.7"/><line x1="188" y1="32" x2="137" y2="83" stroke="#64748b" stroke-width="1" opacity="0.7"/>
-        <line x1="52" y1="168" x2="103" y2="117" stroke="#64748b" stroke-width="1" opacity="0.7"/><line x1="188" y1="168" x2="137" y2="117" stroke="#64748b" stroke-width="1" opacity="0.7"/>
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 205" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <defs><linearGradient id="sqF" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--surface)"/><stop offset="100%" stop-color="var(--surface-2)"/></linearGradient><linearGradient id="sqB" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="var(--surface-2)"/><stop offset="100%" stop-color="var(--border)"/></linearGradient></defs>
+        <rect x="52" y="32" width="136" height="136" rx="4" fill="url(#sqF)" stroke="var(--text-muted)" stroke-width="2"/>
+        <rect x="64" y="44" width="112" height="112" fill="url(#sqB)" stroke="var(--text-muted)" stroke-width="1.3"/>
+        <rect x="77" y="57" width="86" height="86" fill="url(#sqF)" stroke="var(--text-muted)" stroke-width="1.3"/>
+        <rect x="90" y="70" width="60" height="60" fill="url(#sqB)" stroke="var(--text-muted)" stroke-width="1.3"/>
+        <rect x="103" y="83" width="34" height="34" fill="url(#sqF)" stroke="var(--text-muted)" stroke-width="1.2"/>
+        <line x1="52" y1="32" x2="103" y2="83" stroke="var(--text-muted)" stroke-width="1" opacity="0.7"/><line x1="188" y1="32" x2="137" y2="83" stroke="var(--text-muted)" stroke-width="1" opacity="0.7"/>
+        <line x1="52" y1="168" x2="103" y2="117" stroke="var(--text-muted)" stroke-width="1" opacity="0.7"/><line x1="188" y1="168" x2="137" y2="117" stroke="var(--text-muted)" stroke-width="1" opacity="0.7"/>
         ${arrows.join('')}
         <text x="120" y="24" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">منظور أمامي (${isSupply ? way + '-Way' : 'Return'})</text>
         <text x="395" y="24" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">قطاع جانبي — أبعاد الأندلسية (SCD 1/2)</text>
         <line x1="330" y1="44" x2="460" y2="44" stroke="var(--primary)" stroke-width="1.5"/><text x="395" y="39" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">Neck: ${row.size} (${row.mm} mm)</text>
-        <path d="M330 50 L330 96 L285 132 L265 132 L265 138 L302 138 M460 50 L460 96 L505 132 L525 132 L525 138 L488 138" fill="none" stroke="#475569" stroke-width="2.5"/>
-        <path d="M348 86 L320 132 M368 86 L348 132 M388 86 L378 132 M402 86 L412 132 M422 86 L442 132 M442 86 L470 132" stroke="#64748b" stroke-width="2"/>
+        <path d="M330 50 L330 96 L285 132 L265 132 L265 138 L302 138 M460 50 L460 96 L505 132 L525 132 L525 138 L488 138" fill="none" stroke="var(--text-muted)" stroke-width="2.5"/>
+        <path d="M348 86 L320 132 M368 86 L348 132 M388 86 L378 132 M402 86 L412 132 M422 86 L442 132 M442 86 L470 132" stroke="var(--text-muted)" stroke-width="2"/>
         <line x1="250" y1="138" x2="540" y2="138" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="4,3"/>
         <line x1="265" y1="162" x2="525" y2="162" stroke="var(--accent)" stroke-width="1.8"/><text x="395" y="182" text-anchor="middle" font-size="11" font-weight="800" fill="var(--accent)">Face Size: ${row.faceMm} mm (Neck + 148 mm)</text>
       </svg></div>`;
     }
     if (type === 'round') {
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 205" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-        <defs><radialGradient id="rndC" cx="42%" cy="38%" r="60%"><stop offset="0%" stop-color="#ffffff"/><stop offset="70%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></radialGradient></defs>
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 205" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <defs><radialGradient id="rndC" cx="42%" cy="38%" r="60%"><stop offset="0%" stop-color="var(--surface)"/><stop offset="70%" stop-color="var(--surface-2)"/><stop offset="100%" stop-color="var(--border)"/></radialGradient></defs>
         <text x="120" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">منظور أمامي (توزيع 360°)</text>
-        <circle cx="120" cy="105" r="68" fill="url(#rndC)" stroke="#64748b" stroke-width="2"/><circle cx="120" cy="105" r="53" fill="none" stroke="#475569" stroke-width="2.2"/><circle cx="120" cy="105" r="39" fill="url(#rndC)" stroke="#475569" stroke-width="2"/><circle cx="120" cy="105" r="25" fill="none" stroke="#475569" stroke-width="1.8"/><circle cx="120" cy="105" r="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+        <circle cx="120" cy="105" r="68" fill="url(#rndC)" stroke="var(--text-muted)" stroke-width="2"/><circle cx="120" cy="105" r="53" fill="none" stroke="var(--text-muted)" stroke-width="2.2"/><circle cx="120" cy="105" r="39" fill="url(#rndC)" stroke="var(--text-muted)" stroke-width="2"/><circle cx="120" cy="105" r="25" fill="none" stroke="var(--text-muted)" stroke-width="1.8"/><circle cx="120" cy="105" r="12" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="1.5"/>
         <path d="M192 105 L212 105 M48 105 L28 105 M120 33 L120 15 M120 177 L120 194" stroke="var(--primary)" stroke-width="2.2"/>
         <text x="395" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">قطاع جانبي — أبعاد الدائري (الأندلسية)</text>
         <line x1="335" y1="44" x2="455" y2="44" stroke="var(--primary)" stroke-width="1.5"/><text x="395" y="39" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">Neck: ${row.size} (${row.mm} mm)</text>
-        <path d="M335 50 L335 90 L275 130 L262 130 L262 136 L286 136 M455 50 L455 90 L515 130 L528 130 L528 136 L504 136" fill="none" stroke="#475569" stroke-width="2.5"/>
-        <path d="M352 92 L310 134 M370 96 L338 134 M388 100 L368 134 M402 100 L422 134 M420 96 L452 134 M438 92 L480 134" stroke="#64748b" stroke-width="2"/><line x1="376" y1="134" x2="414" y2="134" stroke="#475569" stroke-width="2.5"/>
+        <path d="M335 50 L335 90 L275 130 L262 130 L262 136 L286 136 M455 50 L455 90 L515 130 L528 130 L528 136 L504 136" fill="none" stroke="var(--text-muted)" stroke-width="2.5"/>
+        <path d="M352 92 L310 134 M370 96 L338 134 M388 100 L368 134 M402 100 L422 134 M420 96 L452 134 M438 92 L480 134" stroke="var(--text-muted)" stroke-width="2"/><line x1="376" y1="134" x2="414" y2="134" stroke="var(--text-muted)" stroke-width="2.5"/>
         <line x1="250" y1="136" x2="540" y2="136" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="4,3"/>
         <line x1="262" y1="162" x2="528" y2="162" stroke="var(--accent)" stroke-width="1.8"/><text x="395" y="182" text-anchor="middle" font-size="11" font-weight="800" fill="var(--accent)">Face Size: ${row.faceMm} mm (Neck + 125 mm)</text>
       </svg></div>`;
@@ -3184,17 +3667,17 @@
         const a = (i * 22.5) * Math.PI / 180;
         const x1 = 120 + Math.cos(a) * 20, y1 = 104 + Math.sin(a) * 20;
         const x2 = 120 + Math.cos(a + 0.28) * 56, y2 = 104 + Math.sin(a + 0.28) * 56;
-        blades += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#334155" stroke-width="3.2" stroke-linecap="round"/>`;
+        blades += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--text)" stroke-width="3.2" stroke-linecap="round"/>`;
       }
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 198" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 198" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
         <text x="120" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">منظور أمامي — Swirl Vortex</text>
-        <rect x="52" y="36" width="136" height="136" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-        ${blades}<circle cx="120" cy="104" r="14" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+        <rect x="52" y="36" width="136" height="136" rx="6" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
+        ${blades}<circle cx="120" cy="104" r="14" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="1.5"/>
         <text x="395" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">قطاع Plenum Box — AND-GI-SQSW</text>
-        <rect x="315" y="48" width="160" height="86" fill="var(--surface-2)" stroke="#475569" stroke-width="2"/>
+        <rect x="315" y="48" width="160" height="86" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
         <rect x="475" y="66" width="32" height="44" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
         <text x="492" y="58" text-anchor="middle" font-size="10" font-weight="800" fill="var(--primary)">Spigot ${row.spigot}</text>
-        <rect x="292" y="134" width="206" height="12" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+        <rect x="292" y="134" width="206" height="12" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
         <text x="395" y="168" text-anchor="middle" font-size="11" font-weight="800" fill="var(--accent)">Face: ${row.faceMm} mm · Listed: ${row.size}</text>
       </svg></div>`;
     }
@@ -3204,26 +3687,26 @@
       const totalH = n * 16 + 16;
       const y0 = 100 - totalH / 2;
       for (let i = 0; i < n; i++) {
-        slotBars += `<rect x="44" y="${y0 + 8 + i * 16}" width="212" height="9" rx="2" fill="#1e293b"/>`;
+        slotBars += `<rect x="44" y="${y0 + 8 + i * 16}" width="212" height="9" rx="2" fill="var(--text)"/>`;
       }
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
         <text x="150" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">منظور أمامي — Linear Slot (${n} Slots)</text>
-        <rect x="30" y="${y0}" width="240" height="${totalH}" rx="4" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+        <rect x="30" y="${y0}" width="240" height="${totalH}" rx="4" fill="var(--surface)" stroke="var(--text-muted)" stroke-width="2"/>
         ${slotBars}
         <text x="150" y="170" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--primary)">الطول L = ${extra.lenM} m · عرض الفتحة ${extra.slotW}"</text>
         <text x="420" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">قطاع Plenum + Deflector (SL50)</text>
-        <rect x="360" y="44" width="120" height="72" fill="var(--surface-2)" stroke="#475569" stroke-width="2"/>
-        <rect x="342" y="116" width="156" height="16" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+        <rect x="360" y="44" width="120" height="72" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
+        <rect x="342" y="116" width="156" height="16" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
         <path d="M370 132 L330 156 M470 132 L510 156" stroke="var(--primary)" stroke-width="2.2" stroke-dasharray="4,2"/>
         <text x="420" y="170" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent)">Plenum 24G معزول داخلياً (صوت + حرارة)</text>
       </svg></div>`;
     }
     if (type === 'bar') {
       let bars = '';
-      for (let i = 0; i < 7; i++) bars += `<line x1="40" y1="${58 + i * 12}" x2="260" y2="${58 + i * 12}" stroke="#475569" stroke-width="3"/>`;
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+      for (let i = 0; i < 7; i++) bars += `<line x1="40" y1="${58 + i * 12}" x2="260" y2="${58 + i * 12}" stroke="var(--text-muted)" stroke-width="3"/>`;
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
         <text x="150" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">منظور أمامي — Linear Bar Grille (0°)</text>
-        <rect x="30" y="46" width="240" height="96" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2"/>
+        <rect x="30" y="46" width="240" height="96" rx="4" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2.2"/>
         ${bars}
         <text x="415" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">أبعاد LBG 0° (الأندلسية)</text>
         <rect x="330" y="64" width="170" height="58" rx="6" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
@@ -3233,24 +3716,24 @@
       </svg></div>`;
     }
     if (type === 'disc') {
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-        <defs><radialGradient id="dvG" cx="40%" cy="35%" r="60%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#cbd5e1"/></radialGradient></defs>
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <defs><radialGradient id="dvG" cx="40%" cy="35%" r="60%"><stop offset="0%" stop-color="var(--surface)"/><stop offset="100%" stop-color="var(--surface-2)"/></radialGradient></defs>
         <text x="120" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">منظور أمامي — Disc Valve</text>
-        <circle cx="120" cy="100" r="60" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/><circle cx="120" cy="100" r="46" fill="#334155"/><circle cx="120" cy="100" r="36" fill="url(#dvG)" stroke="#475569" stroke-width="1.8"/>
+        <circle cx="120" cy="100" r="60" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/><circle cx="120" cy="100" r="46" fill="var(--text-muted)"/><circle cx="120" cy="100" r="36" fill="url(#dvG)" stroke="var(--text-muted)" stroke-width="1.8"/>
         <text x="390" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">قطاع جانبي — معايرة باللف (Fully Open)</text>
-        <rect x="330" y="42" width="120" height="58" fill="var(--surface-2)" stroke="#475569" stroke-width="2"/>
-        <line x1="390" y1="42" x2="390" y2="128" stroke="#64748b" stroke-width="2.5"/>
-        <polygon points="340,128 440,128 425,116 355,116" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+        <rect x="330" y="42" width="120" height="58" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
+        <line x1="390" y1="42" x2="390" y2="128" stroke="var(--text-muted)" stroke-width="2.5"/>
+        <polygon points="340,128 440,128 425,116 355,116" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
         <text x="390" y="158" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">Neck: ${row.mm} mm · Face: ${row.faceMm} mm</text>
       </svg></div>`;
     }
     if (type === 'jet' || type === 'balljet') {
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
-        <defs><radialGradient id="jetG" cx="40%" cy="35%" r="60%"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#94a3b8"/></radialGradient></defs>
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <defs><radialGradient id="jetG" cx="40%" cy="35%" r="60%"><stop offset="0%" stop-color="var(--surface)"/><stop offset="100%" stop-color="var(--border)"/></radialGradient></defs>
         <text x="125" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">${type === 'balljet' ? 'Ball Jet Nozzle (BJN)' : 'Jet Nozzle (JND)'}</text>
-        <circle cx="125" cy="100" r="60" fill="url(#jetG)" stroke="#475569" stroke-width="2"/><circle cx="125" cy="100" r="36" fill="#e2e8f0" stroke="#475569" stroke-width="2"/><circle cx="125" cy="100" r="18" fill="#1e293b"/>
+        <circle cx="125" cy="100" r="60" fill="url(#jetG)" stroke="var(--text-muted)" stroke-width="2"/><circle cx="125" cy="100" r="36" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/><circle cx="125" cy="100" r="18" fill="var(--text)"/>
         <text x="395" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">قذف بعيد للقاعات العالية (±30°)</text>
-        <polygon points="290,74 345,86 345,114 290,126" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+        <polygon points="290,74 345,86 345,114 290,126" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2"/>
         <path d="M350 100 L520 100 M350 92 L515 74 M350 108 L515 126" stroke="var(--primary)" stroke-width="2" stroke-dasharray="5,3"/>
         <text x="395" y="158" text-anchor="middle" font-size="11" font-weight="800" fill="var(--primary)">Neck: ${row.size} · Face: ${row.faceMm} mm</text>
       </svg></div>`;
@@ -3258,13 +3741,13 @@
     if (type === 'louver' || type === 'sandtrap') {
       let blades = '';
       if (type === 'sandtrap') {
-        for (let i = 0; i < 6; i++) blades += `<rect x="${56 + i * 24}" y="46" width="12" height="102" fill="#94a3b8" stroke="#475569" stroke-width="1.2"/>`;
+        for (let i = 0; i < 6; i++) blades += `<rect x="${56 + i * 24}" y="46" width="12" height="102" fill="var(--border)" stroke="var(--text-muted)" stroke-width="1.2"/>`;
       } else {
-        for (let i = 0; i < 7; i++) blades += `<line x1="46" y1="${56 + i * 14}" x2="214" y2="${56 + i * 14}" stroke="#475569" stroke-width="3.2"/>`;
+        for (let i = 0; i < 7; i++) blades += `<line x1="46" y1="${56 + i * 14}" x2="214" y2="${56 + i * 14}" stroke="var(--text-muted)" stroke-width="3.2"/>`;
       }
-      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+      return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 185" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
         <text x="130" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">${type === 'sandtrap' ? 'Sand Trap Louver (قنوات رأسية)' : 'External Louver / Transfer Grille'}</text>
-        <rect x="40" y="40" width="180" height="114" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2"/>
+        <rect x="40" y="40" width="180" height="114" rx="4" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2.2"/>
         ${blades}
         <rect x="270" y="54" width="250" height="82" rx="8" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.8"/>
         <text x="395" y="80" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--primary)">${row.size}</text>
@@ -3274,10 +3757,10 @@
     }
     // Register SG1 / SG2
     const deg = extra.defDeg || '0';
-    return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 190" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+    return `<div style="margin:8px 0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;"><svg viewBox="0 0 560 190" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
       <text x="135" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">جريلة حائطية (Register SG1 / SG2)</text>
-      <rect x="45" y="42" width="180" height="106" rx="4" fill="#f1f5f9" stroke="#64748b" stroke-width="2.2"/>
-      <path d="M58 56 H212 M58 70 H212 M58 84 H212 M58 98 H212 M58 112 H212 M58 126 H212 M58 138 H212" stroke="#475569" stroke-width="2.5"/>
+      <rect x="45" y="42" width="180" height="106" rx="4" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="2.2"/>
+      <path d="M58 56 H212 M58 70 H212 M58 84 H212 M58 98 H212 M58 112 H212 M58 126 H212 M58 138 H212" stroke="var(--text-muted)" stroke-width="2.5"/>
       <text x="135" y="168" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--primary)">Neck: ${row.size} · Face: ${row.faceMm} mm</text>
       <text x="405" y="22" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">نمط الانتشار عند زاوية ${deg}°</text>
       <rect x="295" y="72" width="18" height="46" fill="#64748b"/>
@@ -3623,7 +4106,7 @@
   document.getElementById('btnSaveLoad').addEventListener('click', () => lastLoadSummary && openPickProjectModal('حفظ الحمل الحراري في مشروع', 'calc', lastLoadSummary));
 
 
-  /* ==================== V2.4 CALC INPUT PERSISTENCE & STICKY RESULT BAR ==================== */
+  /* ==================== V3.2.1 CALC INPUT PERSISTENCE & STICKY RESULT BAR ==================== */
   const CALC_INPUTS_KEY = 'mep_calc_inputs_v1';
   const DEFAULT_CALC_INPUTS = {};
 
@@ -3728,8 +4211,10 @@
         applyVrpPreset(); applyExhPreset(); calcVent();
       }
       if (activePane.id === 'calc-water') { waterOverrideIdx = null; }
+      if (activePane.id === 'calc-drainage') { slChain = []; renderSlChain(); syncSlUi(); syncVntUi(); }
       if (activePane.id === 'calc-booster') { bpAnchor = { mode: bpMode, val: null }; }
       if (activePane.id === 'calc-chw') { chwAnchor = { mode: chwMode, val: null }; }
+      if (activePane.id === 'calc-hangers') { populateHngPlumbDias(); syncHngUi(true); calcHangers(); }
       if (activePane.id === 'calc-outlets') { prevOutUnit = (document.getElementById('outUnit') && document.getElementById('outUnit').value) || 'cfm'; outFlowAnchor = { unit: prevOutUnit, val: null }; }
       if (activePane.id === 'calc-outlets') {
         outOverrideIdx = null;
@@ -3741,6 +4226,372 @@
     } catch (e) {}
     showToast('تم إرجاع مدخلات الحاسبة للقيم الافتراضية ↺');
     setTimeout(updateCalcStickyBar, 50);
+  });
+
+
+  /* ==================== CALC 19: HANGERS & SUPPORTS (MTO + SVG) ==================== */
+  let hngSys = 'duct';
+  let lastHngCopyText = '';
+  let lastHngXlsxData = { items: [], meta: {} };
+
+  const HNG_ROD_META = {
+    'M8':  { anchor: 'أكمون M8×30',  bit: '10 mm', loadKg: 122 },
+    'M10': { anchor: 'أكمون M10×40', bit: '12 mm', loadKg: 308 },
+    'M12': { anchor: 'أكمون M12×50', bit: '15–16 mm', loadKg: 567 },
+    'M16': { anchor: 'أكمون M16×65', bit: '20 mm', loadKg: 907 }
+  };
+
+  function populateHngPlumbDias() {
+    const t = document.getElementById('hngPlumbType').value;
+    const sel = document.getElementById('hngPlumbDia');
+    const prev = sel.value;
+    const opts = (t === 'drain_ipc' || t === 'drain_kessel')
+      ? [['50','Ø 50 mm (2")'],['75','Ø 75 mm (3")'],['110','Ø 110 mm (4")'],['160','Ø 160 mm (6")'],['200','Ø 200 mm (8")']]
+      : [['20','Ø 20 mm (½")'],['25','Ø 25 mm (¾")'],['32','Ø 32 mm (1")'],['40','Ø 40 mm (1¼")'],['50','Ø 50 mm (1½")'],['63','Ø 63 mm (2")'],['75','Ø 75 mm (2½")'],['90','Ø 90 mm (3")'],['110','Ø 110 mm (4")']];
+    sel.innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
+    if (opts.some(o => o[0] === prev)) sel.value = prev;
+    else sel.value = (t === 'drain_ipc' || t === 'drain_kessel') ? '110' : '32';
+  }
+
+  function getRecommendedHngSpec() {
+    if (hngSys === 'duct') {
+      const std = document.getElementById('hngDuctStd').value;
+      const prof = document.getElementById('hngDuctProfile').value;
+      const W = Math.max(150, parseFloat(document.getElementById('hngDuctW').value) || 800);
+      const H = Math.max(150, parseFloat(document.getElementById('hngDuctH').value) || 400);
+      const ins = parseFloat(document.getElementById('hngDuctIns').value) || 0;
+      const halfP = W + H;
+      const maxDim = Math.max(W, H);
+      if (prof === 'round') {
+        const sp = std === 'smacna' ? 3.0 : 2.5;
+        const rod = W <= 900 ? 'M8' : (W <= 1520 ? 'M10' : 'M12');
+        const rodsPerHng = W <= 460 ? 1 : 2;
+        return { maxSp: sp, rod, rodsPerHng, profileTxt: W <= 460 ? 'أفيز دائري / U-Bolt (تيش واحد)' : 'حزام / U-Bolt (تيشين)', trapezeLenM: 0, isDoubleC: false, label: `دكت دائري Ø${W}mm` };
+      }
+      // Rectangular duct
+      let sp = 2.5, rod = 'M10', angleTxt = '35×35×3 mm', cChanTxt = 'C-Channel 41×41×2.0 mm', isDoubleC = false;
+      if (std === 'eg') {
+        // Egyptian Code — Eng. Waleed Mohamed p.65 (by Max Side)
+        if (maxDim <= 500)      { sp = 3.0; rod = 'M8';  angleTxt = '25×25×3 mm'; }
+        else if (maxDim <= 750) { sp = 2.5; rod = 'M10'; angleTxt = '35×35×2.5 mm'; }
+        else if (maxDim <= 1000){ sp = 2.5; rod = 'M10'; angleTxt = '35×35×3 mm'; }
+        else if (maxDim <= 1500){ sp = 2.0; rod = 'M12'; angleTxt = '40×40×3 mm'; }
+        else                    { sp = 1.5; rod = 'M12'; angleTxt = '50×50×5 mm'; }
+      } else {
+        // SMACNA Table 5-1M (by P/2 = W+H)
+        if (halfP <= 1830)      { sp = 2.4; rod = 'M8';  angleTxt = '30×30×3 mm'; }
+        else if (halfP <= 2440) { sp = 2.4; rod = 'M10'; angleTxt = '40×40×4 mm'; }
+        else if (halfP <= 3050) { sp = 2.4; rod = 'M10'; angleTxt = '40×40×4 mm'; }
+        else if (halfP <= 4270) { sp = 1.5; rod = 'M10'; angleTxt = '50×50×5 mm'; }
+        else                    { sp = 1.2; rod = 'M12'; angleTxt = '50×50×5 mm'; }
+      }
+      if (W <= 750)       { cChanTxt = 'C-Channel 41×21×1.5 mm'; isDoubleC = false; }
+      else if (W <= 1500) { cChanTxt = 'C-Channel 41×41×2.0 mm'; isDoubleC = false; }
+      else                { cChanTxt = 'Double C-Channel 41×41 (Back-to-Back ×2)'; isDoubleC = true; }
+      const trapezeLenM = +((W + 2 * ins + 100) / 1000).toFixed(2);
+      const profileTxt = prof === 'cchan' ? cChanTxt : `زاوية حديد ${angleTxt}`;
+      return { maxSp: sp, rod, rodsPerHng: 2, profileTxt, trapezeLenM, isDoubleC: (prof === 'cchan' && isDoubleC), isCChan: prof === 'cchan', halfP, ins, W, H, label: `دكت ${W}×${H}mm` };
+    }
+    if (hngSys === 'fire') {
+      const d = parseFloat(document.getElementById('hngFireDia').value) || 4;
+      const mode = document.getElementById('hngFireMode').value;
+      const codeSp = d <= 1.25 ? 3.66 : 4.57;
+      const sp = mode === 'site3' ? 3.0 : codeSp;
+      const rod = d <= 4 ? 'M10' : (d <= 8 ? 'M12' : 'M16');
+      const hType = d <= 2 ? 'Pear Hanger (كمثرى) معتمد UL/FM' : 'Clevis Hanger ثقيل معتمد UL/FM';
+      return { maxSp: sp, codeSp, rod, rodsPerHng: 1, profileTxt: hType, trapezeLenM: 0, isDoubleC: false, label: `حريق ${d}" Black Steel` };
+    }
+    if (hngSys === 'chw') {
+      const d = parseFloat(document.getElementById('hngChwDia').value) || 4;
+      const ins = parseFloat(document.getElementById('hngChwIns').value) || 40;
+      const mode = document.getElementById('hngChwMode').value;
+      const insType = document.getElementById('hngChwInsert').value;
+      const CHW_MAP = {
+        1:   { od:33.4,  mss:2.1, site:2.0, rod:'M10' },
+        1.5: { od:48.3,  mss:2.7, site:2.5, rod:'M10' },
+        2:   { od:60.3,  mss:3.0, site:2.5, rod:'M10' },
+        2.5: { od:73.0,  mss:3.4, site:3.0, rod:'M12' },
+        3:   { od:88.9,  mss:3.7, site:3.0, rod:'M12' },
+        4:   { od:114.3, mss:4.3, site:3.0, rod:'M12' },
+        6:   { od:168.3, mss:5.2, site:3.5, rod:'M16' },
+        8:   { od:219.1, mss:5.8, site:4.0, rod:'M16' }
+      };
+      const row = CHW_MAP[d] || CHW_MAP[4];
+      const sp = mode === 'site' ? row.site : row.mss;
+      const insOd = Math.round(row.od + 2 * ins);
+      // Nearest nominal hanger size for insulated OD
+      const HNG_SIZES = [[60,'2"'],[76,'2½"'],[89,'3"'],[115,'4"'],[142,'5"'],[169,'6"'],[220,'8"'],[274,'10"'],[325,'12"'],[360,'14"']];
+      const hngNom = (HNG_SIZES.find(x => insOd <= x[0]) || [360,'14"'])[1];
+      const insName = insType === 'pir' ? 'كرسي فوم مضغوط PIR/PUF' : (insType === 'armafix' ? 'كرسي مطاط Armafix' : 'كرسي خشب صلب معالج');
+      return { maxSp: sp, codeSp: row.mss, rod: row.rod, rodsPerHng: 1, profileTxt: `Clevis مقاس ${hngNom} (على العزل OD ${insOd}mm) + ${insName} + سادل صاج`, trapezeLenM: 0, isDoubleC: false, insOd, hngNom, insName, ins, d, label: `تشيلد ${d}" (عزل ${ins}mm)` };
+    }
+    // Plumbing (Drainage uPVC/Kessel PP & PPR Cold/Hot)
+    const pType = document.getElementById('hngPlumbType').value;
+    const dia = Number(document.getElementById('hngPlumbDia').value) || 110;
+    if (pType === 'drain_ipc' || pType === 'drain_kessel') {
+      const ipcMap = { 50:0.8, 75:1.0, 110:1.2, 160:1.2, 200:1.2 };
+      const kesMap = { 50:0.5, 75:0.8, 110:1.1, 160:1.6, 200:2.0 };
+      const sp = pType === 'drain_ipc' ? (ipcMap[dia] || 1.2) : (kesMap[dia] || 1.1);
+      const rod = dia <= 75 ? 'M8' : (dia <= 110 ? 'M10' : 'M12');
+      const hType = dia <= 110 ? 'أفيز بكوتش (Rubber-lined Clamp)' : 'أفيز بكوتش ثقيل / Clevis';
+      return { maxSp: sp, rod, rodsPerHng: 1, profileTxt: hType, trapezeLenM: 0, isDoubleC: false, pType, dia, label: `صرف Ø${dia}mm` };
+    } else {
+      const coldMap = { 20:0.65, 25:0.75, 32:0.9, 40:1.1, 50:1.2, 63:1.2, 75:1.2, 90:1.2, 110:1.2 };
+      const hotMap  = { 20:0.55, 25:0.65, 32:0.8, 40:0.95, 50:1.05, 63:1.15, 75:1.2, 90:1.2, 110:1.2 };
+      const sp = pType === 'ppr_hot' ? (hotMap[dia] || 1.0) : (coldMap[dia] || 1.1);
+      const rod = dia <= 63 ? 'M8' : 'M10';
+      return { maxSp: sp, rod, rodsPerHng: 1, profileTxt: 'أفيز بكوتش (ثابت عند القطع + منزلق للتمدد)', trapezeLenM: 0, isDoubleC: false, pType, dia, label: `تغذية PPR Ø${dia}mm (${pType === 'ppr_hot' ? 'ساخن' : 'بارد'})` };
+    }
+  }
+
+  function syncHngUi(autoSp = true) {
+    document.getElementById('hngBoxDuct').style.display  = hngSys === 'duct'  ? 'block' : 'none';
+    document.getElementById('hngBoxFire').style.display  = hngSys === 'fire'  ? 'block' : 'none';
+    document.getElementById('hngBoxChw').style.display   = hngSys === 'chw'   ? 'block' : 'none';
+    document.getElementById('hngBoxPlumb').style.display = hngSys === 'plumb' ? 'block' : 'none';
+    if (hngSys === 'duct') {
+      const prof = document.getElementById('hngDuctProfile').value;
+      document.getElementById('hngDuctHGrp').style.display = prof === 'round' ? 'none' : 'block';
+      document.getElementById('hngBarLenGrp').style.display = prof === 'round' ? 'none' : 'block';
+      document.getElementById('hngDuctWLbl').textContent = prof === 'round' ? 'قطر الدكت الدائري Ø (mm)' : 'عرض الدكت W (mm)';
+    }
+    if (autoSp) {
+      const rec = getRecommendedHngSpec();
+      document.getElementById('hngMaxSp').value = rec.maxSp;
+    }
+  }
+
+  function calcHangers() {
+    const resEl = document.getElementById('hngRes');
+    if (!resEl) return;
+    const rec = getRecommendedHngSpec();
+    const L = Math.max(0.5, parseFloat(document.getElementById('hngLen').value) || 10);
+    const maxSp = Math.max(0.3, parseFloat(document.getElementById('hngMaxSp').value) || rec.maxSp);
+    const edgeCm = Math.max(0, parseFloat(document.getElementById('hngEdge').value) || 0);
+    const edgeM = Math.min(edgeCm / 100, L / 2.2);
+    const dropM = Math.max(0.1, parseFloat(document.getElementById('hngDrop').value) || 0.6);
+    const rodBarLen = parseFloat(document.getElementById('hngRodBar').value) || 3;
+    const waste = parseFloat(document.getElementById('hngWaste').value) || 1.1;
+
+    // MEP Ghost Auto-Equalizer formula
+    const netLen = Math.max(0, L - 2 * edgeM);
+    const spans = netLen > 0.01 ? Math.ceil(netLen / maxSp) : 0;
+    const hngCount = spans + 1;
+    const actualSpM = spans > 0 ? netLen / spans : 0;
+    const actualSpCm = Math.round(actualSpM * 100);
+    const isOverCode = maxSp > rec.maxSp + 0.01;
+
+    // MTO / PR Hardware counts
+    const totalRodsCount = hngCount * rec.rodsPerHng;
+    const rodTotalM = +(totalRodsCount * dropM * waste).toFixed(1);
+    const rodBars = Math.ceil(rodTotalM / rodBarLen);
+    const anchorsCount = totalRodsCount;
+    const nutsCount = totalRodsCount * 2;
+    const washersCount = totalRodsCount * 2;
+    const rodMeta = HNG_ROD_META[rec.rod] || HNG_ROD_META['M10'];
+
+    let trapezeMtoHtml = '', trapezeCopyLine = '';
+    let trapTotM = 0, trapBarsNeeded = 0, trapBarLen = 3;
+    if (rec.trapezeLenM > 0) {
+      const barLen = parseFloat(document.getElementById('hngBarLen').value) || 3;
+      const mult = rec.isDoubleC ? 2 : 1;
+      const totTrapezeM = +(hngCount * rec.trapezeLenM * mult * waste).toFixed(1);
+      const barsNeeded = Math.ceil(totTrapezeM / barLen);
+      trapTotM = totTrapezeM; trapBarsNeeded = barsNeeded; trapBarLen = barLen;
+      trapezeMtoHtml = `<div class="calc-mini"><span>إجمالي ${rec.isCChan ? 'C-Channel' : 'الزاوية'} (طول الواحدة ${rec.trapezeLenM}م${mult===2?' ×2 Double':''})</span><strong class="ltr">${totTrapezeM} m (${barsNeeded} عود × ${barLen}m)</strong></div>`;
+      trapezeCopyLine = `• الترابيز (${rec.profileTxt}): ${hngCount} قطعة × ${rec.trapezeLenM}م${mult===2?' × 2 (Double)':''} = ${totTrapezeM} م (${barsNeeded} عود ${barLen}م)\n`;
+      if (rec.isCChan) {
+        trapezeMtoHtml += `<div class="calc-mini"><span>صواميل سوستة + ورد مربعة (Spring Nuts)</span><strong class="ltr">${totalRodsCount} طقم (${rec.rod})</strong></div>`;
+        trapezeCopyLine += `• Spring Nuts + ورد مربعة (${rec.rod}): ${totalRodsCount} طقم\n`;
+      }
+    }
+
+    let chwExtraHtml = '', chwCopyLine = '';
+    if (hngSys === 'chw') {
+      chwExtraHtml = `
+        <div class="calc-mini"><span>كراسي عازلة (${rec.insName} · سمك ${rec.ins}mm)</span><strong class="ltr">${hngCount} كرسي + ${hngCount} سادل صاج</strong></div>
+        <div class="calc-mini"><span>مقاس الهانجر على العزل (OD ${rec.insOd}mm)</span><strong class="ltr">Clevis ${rec.hngNom} (بدل ${rec.d}")</strong></div>`;
+      chwCopyLine = `• كراسي عازلة (${rec.insName} سمك ${rec.ins}mm): ${hngCount} كرسي + ${hngCount} سادل صاج مجلفن\n• مقاس الهانجر على العزل (OD ${rec.insOd}mm): Clevis ${rec.hngNom}\n`;
+    }
+
+    // Build dynamic Side Elevation SVG (MEP Ghost style, direction:ltr, theme-aware)
+    const svgW = 660, svgH = 205;
+    const x0 = 40, x1 = 620, runPx = x1 - x0;
+    const ceilY = 30, pipeY = 122, pipeH = hngSys === 'duct' ? 32 : 18;
+    const drawCount = Math.min(hngCount, 15);
+    const compressed = hngCount > 15;
+    let rodsSvg = '';
+    const ptsX = [];
+    for (let i = 0; i < drawCount; i++) {
+      let frac = 0.5;
+      if (drawCount > 1) {
+        const startFrac = edgeM / L;
+        const endFrac = (L - edgeM) / L;
+        frac = startFrac + (i / (drawCount - 1)) * (endFrac - startFrac);
+      }
+      const px = +(x0 + frac * runPx).toFixed(1);
+      ptsX.push(px);
+      rodsSvg += `<line x1="${px}" y1="${ceilY}" x2="${px}" y2="${pipeY + pipeH + 4}" stroke="var(--primary)" stroke-width="2.2"/>`;
+      rodsSvg += `<rect x="${px-3.5}" y="${ceilY-2}" width="7" height="5" rx="1" fill="var(--accent)"/>`;
+      if (hngSys === 'duct' && rec.trapezeLenM > 0) {
+        rodsSvg += `<rect x="${px-6}" y="${pipeY + pipeH}" width="12" height="${rec.isDoubleC ? 7 : 4}" rx="1" fill="var(--text)"/>`;
+      } else {
+        rodsSvg += `<circle cx="${px}" cy="${pipeY + pipeH/2}" r="${hngSys==='chw'?11:8}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+      }
+    }
+
+    // Dimension callout between first two hangers
+    let spDimSvg = '';
+    if (ptsX.length >= 2) {
+      const a = ptsX[0], b = ptsX[1], mid = +((a + b) / 2).toFixed(1);
+      const dy = 74;
+      spDimSvg = `<line x1="${a}" y1="${dy}" x2="${b}" y2="${dy}" stroke="var(--danger)" stroke-width="1.5"/>
+        <line x1="${a}" y1="${dy-5}" x2="${a}" y2="${dy+5}" stroke="var(--danger)" stroke-width="1.5"/>
+        <line x1="${b}" y1="${dy-5}" x2="${b}" y2="${dy+5}" stroke="var(--danger)" stroke-width="1.5"/>
+        <rect x="${Math.max(46, Math.min(540, mid - 46))}" y="${dy - 21}" width="92" height="17" rx="4" fill="var(--surface-2)"/>
+        <text x="${Math.max(92, Math.min(586, mid))}" y="${dy - 9}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">كل ${actualSpCm} سم</text>`;
+    }
+
+    const svgHtml = `<svg viewBox="0 0 ${svgW} ${svgH}" style="direction:ltr;width:100%;height:auto;" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0" y="0" width="${svgW}" height="${svgH}" rx="10" fill="var(--surface-2)"/>
+      <!-- Concrete Slab Ceiling -->
+      <rect x="24" y="14" width="612" height="16" fill="var(--border)" fill-opacity="0.5"/>
+      <line x1="24" y1="${ceilY}" x2="636" y2="${ceilY}" stroke="var(--text)" stroke-width="2.2"/>
+      <text x="630" y="25" text-anchor="end" font-size="10" font-weight="800" fill="var(--text)">سقف خرساني (${rodMeta.anchor} · بنطة ${rodMeta.bit})</text>
+      <!-- Duct / Pipe Run -->
+      ${hngSys === 'chw' ? `<rect x="${x0}" y="${pipeY-5}" width="${runPx}" height="${pipeH+10}" rx="5" fill="var(--info)" fill-opacity="0.22" stroke="var(--info)" stroke-width="1.2" stroke-dasharray="4,2"/>` : ''}
+      <!-- Hangers & Rods (drawn behind pipe & label pill for crisp readability) -->
+      ${rodsSvg}
+      ${spDimSvg}
+      <rect x="${x0}" y="${pipeY}" width="${runPx}" height="${pipeH}" rx="${hngSys==='duct'?2:6}" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
+      <rect x="${(x0+x1)/2 - 148}" y="${pipeY + pipeH/2 - 8}" width="296" height="16" rx="4" fill="var(--surface)" fill-opacity="0.92"/>
+      <text x="${(x0+x1)/2}" y="${pipeY + pipeH/2 + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">${rec.label} · L = ${L} m (${hngCount} تحميلة${compressed?' · عرض تمثيلي':''})</text>
+      <!-- Drop Height pill -->
+      <rect x="24" y="${(ceilY + pipeY)/2 - 9}" width="72" height="17" rx="4" fill="var(--surface-2)" fill-opacity="0.94" stroke="var(--border)" stroke-width="0.8"/>
+      <text x="60" y="${(ceilY + pipeY)/2 + 3}" text-anchor="middle" font-size="10" font-weight="800" fill="var(--primary)">سقوط ${dropM}m</text>
+      <!-- Total Run Dimension -->
+      <line x1="${x0}" y1="182" x2="${x1}" y2="182" stroke="var(--text-muted)" stroke-width="1.3"/>
+      <line x1="${x0}" y1="176" x2="${x0}" y2="188" stroke="var(--text-muted)" stroke-width="1.3"/>
+      <line x1="${x1}" y1="176" x2="${x1}" y2="188" stroke="var(--text-muted)" stroke-width="1.3"/>
+      <text x="${(x0+x1)/2}" y="197" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">إجمالي المسار L = ${L}m | بداية/نهاية = ${edgeCm} سم | ${spans} مسافات متساوية × ${actualSpCm} سم</text>
+    </svg>`;
+
+    const notes = [];
+    if (isOverCode) notes.push(`⚠️ تنبيه كود: المسافة المُدخلة (${maxSp}م) أكبر من الحد الموصى به (${rec.maxSp}م) — راجع اعتماد الاستشاري.`);
+    if (hngSys === 'duct') {
+      notes.push('SMACNA: أول تحميلة خلال ≤ 60 سم من أي كوع (Elbow) و≤ 30 سم من وصلة الفلكسبل/الكانفاس، ولا تسمح للتيش بعصر العزل.');
+      if (rec.isDoubleC) notes.push('تم تفعيل Double C-Channel 41×41 (ضهر في ضهر) أوتوماتيك لأن عرض الدكت أكبر من 1500 mm — وتم ضرب أمتار الـ C-Channel × 2 في الحصر.');
+    } else if (hngSys === 'fire') {
+      notes.push('NFPA 13 / FM 2-0: ممنوع تيش M8 نهائياً في الحريق (الحد الأدنى M10 / 3/8"). ابعد الهانجر ≥ 30 سم عن أي رشاش قائم (Upright Sprinkler).');
+    } else if (hngSys === 'chw') {
+      notes.push('MSS SP-58: مقاس الهانجر محسوب على القطر الخارجي للعزل لمنع الجسر الحراري، ويجب لف حاجز البخار (Alu-Tape) بتداخل 5 سم على جانبي الكرسي.');
+    } else {
+      notes.push(rec.pType && rec.pType.startsWith('ppr')
+        ? 'في خطوط الـ PPR المعلقة الطويلة (خاصة الساخن 60°C): فرّق بين أفيز ثابت (Fixed) جنب القطع ومنزلق (Sliding) للتمدد، أو استخدم قشرة صاج مجلفن.'
+        : 'في مواسير الصرف Push-Fit (كيسيل): ركّب أفيزين قبل وبعد كل قطعة/راس (Fixed Points) دون قرص عنيف يسبب بيضاوية في الجوان.');
+    }
+    notes.push(`تذكير PR مهم: اطلب مع الأكمون (${rodMeta.anchor}) أداة التثبيت الخاصة بيه (Setting Tool ${rec.rod}) وبنطة هيلتي مقاس ${rodMeta.bit}.`);
+
+    const hngRows = [
+      { item: 'تحاميل / هناجر (Hangers)', spec: hngSys === 'chw' ? `Clevis ${rec.hngNom} (على العزل OD ${rec.insOd}mm)` : rec.profileTxt, unit: 'عدد', qty: hngCount, note: `مسافة كل ${actualSpCm} سم · بداية/نهاية ${edgeCm} سم` }
+    ];
+    if (rec.trapezeLenM > 0 && trapTotM > 0) {
+      hngRows.push({
+        item: rec.isDoubleC ? 'ترابيز Double C-Channel (ضهر في ضهر ×2)' : (rec.isCChan ? 'ترابيز C-Channel' : 'ترابيز زاوية حديد مجلفن'),
+        spec: `${rec.profileTxt} · طول القطعة ${rec.trapezeLenM}م`,
+        unit: 'متر طولي',
+        qty: trapTotM,
+        note: `${trapBarsNeeded} عود × ${trapBarLen}م (شامل الهالك)`
+      });
+      if (rec.isCChan) {
+        hngRows.push({
+          item: `صواميل سوستة + ورد مربعة (Spring Nuts ${rec.rod})`,
+          spec: rec.rod,
+          unit: 'طقم',
+          qty: totalRodsCount,
+          note: 'لتثبيت التيش داخل مجرى الـ C-Channel'
+        });
+      }
+    }
+    if (hngSys === 'chw') {
+      hngRows.push({
+        item: `كراسي عازلة (${rec.insName}) + سادل صاج مجلفن`,
+        spec: `سمك عزل ${rec.ins}mm · OD ${rec.insOd}mm`,
+        unit: 'طقم',
+        qty: hngCount,
+        note: 'منع الجسر الحراري + لف Alu-Tape بتداخل 5 سم'
+      });
+    }
+    hngRows.push(
+      { item: `تيش مجلفن (Threaded Rod ${rec.rod})`, spec: `${rec.rod} · طول سقوط ${dropM}م × ${rec.rodsPerHng} تيش/تحميلة`, unit: 'متر طولي', qty: Number(rodTotalM), note: `${rodBars} سيخ × ${rodBarLen}م (شامل الهالك)` },
+      { item: `أكمون تثبيت (${rodMeta.anchor})`, spec: rodMeta.anchor, unit: 'قطعة', qty: anchorsCount, note: `يلزم Setting Tool ${rec.rod} + بنطة هيلتي ${rodMeta.bit}` },
+      { item: `صواميل مجلفنة (Hex Nuts ${rec.rod})`, spec: rec.rod, unit: 'قطعة', qty: nutsCount, note: 'صامولة + كونترا صامولة لكل نقطة' },
+      { item: `ورد مجلفنة (Washers ${rec.rod})`, spec: rec.rod, unit: 'قطعة', qty: washersCount, note: 'وردة عريضة أسفل وأعلى التحميلة' }
+    );
+    lastHngXlsxData = {
+      items: hngRows,
+      meta: {
+        title: `حصر ومشتريات التحاميل — ${rec.label}`,
+        subtitle: `طول المسار: ${L} م  |  عدد التحاميل: ${hngCount} (كل ${actualSpCm} سم)`,
+        date: new Date().toISOString().slice(0, 10)
+      }
+    };
+
+    lastHngCopyText = `حصر تحاميل (${rec.label}) — طول المسار ${L}م:\n` +
+      `• عدد التحاميل: ${hngCount} تحميلة (بمسافة متساوية كل ${actualSpCm} سم · بداية/نهاية ${edgeCm} سم)\n` +
+      `• نوع التحميلة: ${rec.profileTxt}\n` +
+      trapezeCopyLine + chwCopyLine +
+      `• تيش مجلفن ${rec.rod}: ${rodTotalM} م (${rodBars} سيخ × ${rodBarLen}م · شامل الهالك)\n` +
+      `• ${rodMeta.anchor}: ${anchorsCount} قطعة + Setting Tool ${rec.rod} + بنطة هيلتي ${rodMeta.bit}\n` +
+      `• صواميل وورد (${rec.rod}): ${nutsCount} صامولة + ${washersCount} وردة`;
+
+    resEl.innerHTML = `<div class="calc-result">
+      <div style="font-size:12px;color:var(--text-muted);font-weight:700;">توزيع التحاميل المتساوي (${rec.label})</div>
+      <div class="calc-main-val" style="color:${isOverCode ? 'var(--danger)' : 'var(--primary)'};">${hngCount} تحميلة · كل ${actualSpCm} سم</div>
+      <div class="svg-wrap" style="margin:8px 0;">${svgHtml}</div>
+      <div style="font-size:12px;font-weight:800;color:var(--primary);margin:6px 0 4px;">📦 حصر الخامات الجاهز للـ PR / MTO:</div>
+      <div class="calc-sub-grid">
+        <div class="calc-mini"><span>نوع ومقاس التحميلة</span><strong>${rec.profileTxt}</strong></div>
+        <div class="calc-mini"><span>تيش مجلفن ${rec.rod} (${rec.rodsPerHng} تيش/تحميلة)</span><strong class="ltr">${rodTotalM} m (${rodBars} سيخ × ${rodBarLen}m)</strong></div>
+        <div class="calc-mini"><span>${rodMeta.anchor} + بنطة هيلتي</span><strong class="ltr">${anchorsCount} أكمون · بنطة ${rodMeta.bit}</strong></div>
+        <div class="calc-mini"><span>صواميل وورد (${rec.rod})</span><strong class="ltr">${nutsCount} صامولة + ${washersCount} وردة</strong></div>
+        ${trapezeMtoHtml}
+        ${chwExtraHtml}
+      </div>
+      <div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);line-height:1.6;">
+        ${notes.map(n => `<div>• ${n}</div>`).join('')}
+      </div>
+    </div>`;
+    if (typeof updateCalcStickyBar === 'function') setTimeout(updateCalcStickyBar, 30);
+  }
+
+  document.querySelectorAll('[data-hngsys]').forEach(b => b.addEventListener('click', () => {
+    hngSys = b.dataset.hngsys;
+    document.querySelectorAll('[data-hngsys]').forEach(x => x.classList.toggle('active', x.dataset.hngsys === hngSys));
+    syncHngUi(true);
+    calcHangers();
+  }));
+  ['hngDuctStd','hngDuctProfile','hngDuctW','hngDuctH','hngDuctIns','hngFireDia','hngFireMode','hngChwDia','hngChwIns','hngChwInsert','hngChwMode','hngPlumbDia'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.addEventListener('change', () => { syncHngUi(true); calcHangers(); }); el.addEventListener('input', () => { syncHngUi(true); calcHangers(); }); }
+  });
+  document.getElementById('hngPlumbType').addEventListener('change', () => { populateHngPlumbDias(); syncHngUi(true); calcHangers(); });
+  ['hngLen','hngMaxSp','hngEdge','hngDrop','hngRodBar','hngWaste','hngBarLen'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.addEventListener('input', calcHangers); el.addEventListener('change', calcHangers); }
+  });
+  document.getElementById('btnCopyHng').addEventListener('click', () => copyText(lastHngCopyText || 'لا توجد نتائج للنسخ'));
+  if (document.getElementById('btnExportHngXlsx')) {
+    document.getElementById('btnExportHngXlsx').addEventListener('click', async () => {
+      if (!lastHngXlsxData.items.length) { showToast('احسب التحاميل أولاً'); return; }
+      const bytes = MEP.buildHangersMtoXlsxBytes(lastHngXlsxData.items, lastHngXlsxData.meta);
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const filename = `MEP_Go_Hangers_PR_${new Date().toISOString().slice(0,10)}.xlsx`;
+      await shareOrDownloadFile(blob, filename, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'حصر ومشتريات التحاميل (Hangers PR)', 'ملف إكسل حصر التحاميل من MEP Go — by Tefa', false);
+    });
+  }
+  document.getElementById('btnSaveHng').addEventListener('click', () => {
+    openPickProjectModal({ title: 'حفظ حصر التحاميل في مشروع', type: 'تحاميل', summary: lastHngCopyText });
   });
 
   function updateCalcStickyBar() {
@@ -3777,12 +4628,12 @@
   MEP.renderDwMto = renderDwMto;
   MEP.updateCalcStickyBar = updateCalcStickyBar;
   MEP.initCalcs = function() {
-    populateUnits(); initChwDropdown(); renderHwFixtures(); renderDfuFixtures();
+    populateUnits(); populateHngPlumbDias(); initChwDropdown(); renderHwFixtures(); renderDfuFixtures();
     captureDefaultCalcInputs(); restoreCalcInputs();
     renderHwFixtures(); renderDfuFixtures();
     syncDuctUi(); calcLoad(); calcChw(); calcWater(); calcBooster();
     calcHotWater(); calcStorm(); syncGasFireUi(); calcFireTank(); calcFirePipe();
-    syncDomTankUi(); calcDrainage(); calcDuctWt(); renderDwMto(); calcExpTank(); calcGenVent(); syncExhUnitsUi(); calcVent(); syncOutletTypeUi(); calcOutlets();
+    syncDomTankUi(); calcDrainage(); calcDuctWt(); renderDwMto(); calcExpTank(); calcGenVent(); syncExhUnitsUi(); calcVent(); syncOutletTypeUi(); calcOutlets(); syncHngUi(true); calcHangers();
     renderCalcNav();
     setTimeout(updateCalcStickyBar, 100);
   };

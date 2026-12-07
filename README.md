@@ -1,16 +1,15 @@
-# MEP Field Companion (Offline PWA — V3.0.2)
+# MEP Go — by Tefa (Offline PWA — V3.2.1)
 
-تطبيق ويب أوفلاين 100% (PWA) مصمّم خصيصاً لمهندس الميكانيكا (الموقع والمكتب الفني — HVAC / Plumbing / Fire Fighting).
+تطبيق ويب أوفلاين 100% (Flat Modular Zero-Build PWA) مخصص لمهندس الميكانيكا والمكتب الفني والموقع.
 
-## المميزات الأساسية (V3.0.2)
-- **16 حاسبة هندسية مرجعية أوفلاين:** 6 تكييف (`Duct`, `CHW`, `Load`, `Duct Weight + MTO`, `Expansion Tank`, `Generator/Transformer Vent`)، 6 صحي (`Water WSFU`, `Booster & Vessel`, `Hot Water`, `Storm`, `Domestic Tanks`, `Drainage DFU + Sump + Grease Trap`)، 3 حريق (`Gas Suppression`, `Fire Tank & Pump`, `Fire Pipe Schedule NFPA 13`)، ومحول وحدات MEP.
-- **موسوعة أكواد واستلام واختبارات:** 15 بطاقة معرفة مرجعية، 6 قوائم استلام (IR Checklists)، و5 اختبارات موقع تفاعلية بمؤقت وتقارير واتساب.
-- **مخرجات عملية وحماية بيانات:** تصدير حصر الصاج كملف Excel أصلي (`.xlsx`) بمعادلات حية، تقارير `PDF A4` للمشاريع وأرشيف الخبرة، `Smart Merge`، ودعم الرجوع بـ Android Swipe Back واللصق الذكي من شات «خبراتي في الموقع».
+## المميزات الأساسية (V3.2.1)
+- **19 حاسبة هندسية سريعة (HVAC / Plumbing / Fire / General)** مبنية على الأكواد (ASHRAE / SMACNA / IPC 2021 / NFPA 13 & 2001 / ASPE / MSS SP-58) مع شريط نتيجة عائم (Sticky Result Bar) وحصر مبدئي (MTO).
+- **19 كارت قاعدة معرفة (KB)** بصيغة Smart Merge JSON قابلة للبحث والتعديل.
+- **6 قوائم استلام (IR Checklists) ومؤقت اختبارات موقع** (كبس بولي، غمر صرف، هيدروستاتيك حريق، دخان دكت).
+- **أرشيف خبرات ومشاريع** مع وضع خصوصية وتصدير تقارير طباعة ونسخ احتياطي JSON وإكسل (.xlsx) أوفلاين بالكامل.
+- **حماية الأوفلاين في المواقع (Lie-Fi Timeout):** استجابة فورية من الكاش خلال 2.5 ثانية عند ضعف الشبكة.
 
-## هيكلة الملفات (Zero-Build Modular PWA)
-- `index.html` — هيكل الواجهة.
-- `styles.css` — التصميم والوضع الليلي وقالب طباعة `A4`.
-- `data-seed.js` — الموسوعة وقوائم الاستلام والاختبارات (فصل كامل للمحتوى).
-- `app-core.js` — التخزين (`IndexedDB`)، النسخ الاحتياطي، `Smart Merge`، التصدير (`.xlsx` / `PDF`)، وإدارة التبويبات.
-- `app-calcs.js` — الحاسبات الـ 16 وحفظ المدخلات والشريط العائم.
-- `sw.js` + `manifest.json` + الأيقونات — التشغيل الأوفلاين وتثبيت التطبيق على الموبايل.
+## الاستضافة والتشغيل
+1. ارفع جميع الملفات (11 ملف) إلى فرع `main` في مجلد `root` على GitHub Pages.
+2. افتح الرابط: `https://mostafashared98-cloud.github.io/mep-field-companion/`
+3. ثبّت التطبيق على الموبايل عبر **Add to Home Screen / Install App** ليعمل أوفلاين 100%.

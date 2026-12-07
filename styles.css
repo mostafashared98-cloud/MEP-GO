@@ -139,7 +139,8 @@
   .bottom-nav {
     position: fixed;
     bottom: 0; left: 0; right: 0;
-    height: var(--nav-h);
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--surface);
     border-top: 1px solid var(--border);
     display: grid;
@@ -447,7 +448,7 @@
   }
   .src-chip:active { transform: scale(0.97); }
   .src-chip.is-yt { background: #fef2f2; color: #b91c1c; border-color: rgba(185,28,28,0.25); }
-  body.dark .src-chip.is-yt { background: rgba(239,68,68,0.16); color: #fca5a5; }
+  [data-theme="dark"] .src-chip.is-yt { background: rgba(239,68,68,0.16); color: #fca5a5; }
   .src-chip.is-text { background: var(--surface-2); color: var(--text); border-color: var(--border); cursor: default; }
   .src-time-tag { font-size: 10.5px; padding: 1px 5px; border-radius: 6px; background: rgba(0,0,0,0.1); font-weight: 800; }
   .src-editor-row { display: grid; grid-template-columns: 1fr 1.2fr 72px 32px; gap: 5px; margin-bottom: 6px; align-items: center; }
