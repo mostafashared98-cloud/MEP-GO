@@ -4106,7 +4106,7 @@
   document.getElementById('btnSaveLoad').addEventListener('click', () => lastLoadSummary && openPickProjectModal('حفظ الحمل الحراري في مشروع', 'calc', lastLoadSummary));
 
 
-  /* ==================== V3.2.1 CALC INPUT PERSISTENCE & STICKY RESULT BAR ==================== */
+  /* ==================== V3.2.2 CALC INPUT PERSISTENCE & STICKY RESULT BAR ==================== */
   const CALC_INPUTS_KEY = 'mep_calc_inputs_v1';
   const DEFAULT_CALC_INPUTS = {};
 
@@ -4416,7 +4416,7 @@
 
     // Build dynamic Side Elevation SVG (MEP Ghost style, direction:ltr, theme-aware)
     const svgW = 660, svgH = 205;
-    const x0 = 40, x1 = 620, runPx = x1 - x0;
+    const x0 = 98, x1 = 636, runPx = x1 - x0;
     const ceilY = 30, pipeY = 122, pipeH = hngSys === 'duct' ? 32 : 18;
     const drawCount = Math.min(hngCount, 15);
     const compressed = hngCount > 15;
@@ -4448,16 +4448,22 @@
       spDimSvg = `<line x1="${a}" y1="${dy}" x2="${b}" y2="${dy}" stroke="var(--danger)" stroke-width="1.5"/>
         <line x1="${a}" y1="${dy-5}" x2="${a}" y2="${dy+5}" stroke="var(--danger)" stroke-width="1.5"/>
         <line x1="${b}" y1="${dy-5}" x2="${b}" y2="${dy+5}" stroke="var(--danger)" stroke-width="1.5"/>
-        <rect x="${Math.max(46, Math.min(540, mid - 46))}" y="${dy - 21}" width="92" height="17" rx="4" fill="var(--surface-2)"/>
-        <text x="${Math.max(92, Math.min(586, mid))}" y="${dy - 9}" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">كل ${actualSpCm} سم</text>`;
+        <rect x="${Math.max(x0 + 4, Math.min(544, mid - 46))}" y="${dy - 21}" width="92" height="17" rx="4" fill="var(--surface-2)"/>
+        <text x="${Math.max(x0 + 50, Math.min(590, mid))}" y="${dy - 9}" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="800" fill="var(--danger)">كل ${actualSpCm} سم</text>`;
     }
+
+    const LRI = '\u2066', PDI = '\u2069';
+    const isoLtr = s => `${LRI}${s}${PDI}`;
+    const svgAnchor = rodMeta.anchor.replace(/(M\d+×\d+)/, m => isoLtr(m));
+    const svgBit = isoLtr(rodMeta.bit);
+    const svgRecLabel = rec.label.replace(/(?:PPR\s*)?(?:Ø?\d+(?:×\d+)?\s*mm|\d+(?:\.\d+)?"(?:\s*Black Steel)?)/g, m => isoLtr(m));
 
     const svgHtml = `<svg viewBox="0 0 ${svgW} ${svgH}" style="direction:ltr;width:100%;height:auto;" xmlns="http://www.w3.org/2000/svg">
       <rect x="0" y="0" width="${svgW}" height="${svgH}" rx="10" fill="var(--surface-2)"/>
       <!-- Concrete Slab Ceiling -->
-      <rect x="24" y="14" width="612" height="16" fill="var(--border)" fill-opacity="0.5"/>
-      <line x1="24" y1="${ceilY}" x2="636" y2="${ceilY}" stroke="var(--text)" stroke-width="2.2"/>
-      <text x="630" y="25" text-anchor="end" font-size="10" font-weight="800" fill="var(--text)">سقف خرساني (${rodMeta.anchor} · بنطة ${rodMeta.bit})</text>
+      <rect x="14" y="14" width="632" height="16" fill="var(--border)" fill-opacity="0.5"/>
+      <line x1="14" y1="${ceilY}" x2="646" y2="${ceilY}" stroke="var(--text)" stroke-width="2.2"/>
+      <text x="636" y="25" text-anchor="start" direction="rtl" unicode-bidi="isolate" font-size="10" font-weight="800" fill="var(--text)">سقف خرساني (${svgAnchor} · بنطة ${svgBit})</text>
       <!-- Duct / Pipe Run -->
       ${hngSys === 'chw' ? `<rect x="${x0}" y="${pipeY-5}" width="${runPx}" height="${pipeH+10}" rx="5" fill="var(--info)" fill-opacity="0.22" stroke="var(--info)" stroke-width="1.2" stroke-dasharray="4,2"/>` : ''}
       <!-- Hangers & Rods (drawn behind pipe & label pill for crisp readability) -->
@@ -4465,15 +4471,15 @@
       ${spDimSvg}
       <rect x="${x0}" y="${pipeY}" width="${runPx}" height="${pipeH}" rx="${hngSys==='duct'?2:6}" fill="var(--surface)" stroke="var(--text)" stroke-width="2"/>
       <rect x="${(x0+x1)/2 - 148}" y="${pipeY + pipeH/2 - 8}" width="296" height="16" rx="4" fill="var(--surface)" fill-opacity="0.92"/>
-      <text x="${(x0+x1)/2}" y="${pipeY + pipeH/2 + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="var(--text)">${rec.label} · L = ${L} m (${hngCount} تحميلة${compressed?' · عرض تمثيلي':''})</text>
+      <text x="${(x0+x1)/2}" y="${pipeY + pipeH/2 + 4}" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11" font-weight="800" fill="var(--text)">${svgRecLabel} · ${isoLtr(`L = ${L} m`)} (${hngCount} تحميلة${compressed?' · عرض تمثيلي':''})</text>
       <!-- Drop Height pill -->
-      <rect x="24" y="${(ceilY + pipeY)/2 - 9}" width="72" height="17" rx="4" fill="var(--surface-2)" fill-opacity="0.94" stroke="var(--border)" stroke-width="0.8"/>
-      <text x="60" y="${(ceilY + pipeY)/2 + 3}" text-anchor="middle" font-size="10" font-weight="800" fill="var(--primary)">سقوط ${dropM}m</text>
+      <rect x="12" y="${(ceilY + pipeY)/2 - 9}" width="74" height="17" rx="4" fill="var(--surface-2)" fill-opacity="0.94" stroke="var(--border)" stroke-width="0.8"/>
+      <text x="49" y="${(ceilY + pipeY)/2 + 3}" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10" font-weight="800" fill="var(--primary)">سقوط ${isoLtr(`${dropM} m`)}</text>
       <!-- Total Run Dimension -->
       <line x1="${x0}" y1="182" x2="${x1}" y2="182" stroke="var(--text-muted)" stroke-width="1.3"/>
       <line x1="${x0}" y1="176" x2="${x0}" y2="188" stroke="var(--text-muted)" stroke-width="1.3"/>
       <line x1="${x1}" y1="176" x2="${x1}" y2="188" stroke="var(--text-muted)" stroke-width="1.3"/>
-      <text x="${(x0+x1)/2}" y="197" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text-muted)">إجمالي المسار L = ${L}m | بداية/نهاية = ${edgeCm} سم | ${spans} مسافات متساوية × ${actualSpCm} سم</text>
+      <text x="${(x0+x1)/2}" y="197" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="800" fill="var(--text-muted)">إجمالي المسار ${isoLtr(`L = ${L} m`)} | بداية/نهاية = ${edgeCm} سم | ${spans} مسافات متساوية × ${actualSpCm} سم</text>
     </svg>`;
 
     const notes = [];
@@ -4608,10 +4614,20 @@
     const isBelowFold = rect.top > window.innerHeight - 95;
     if (!isBelowFold) { bar.classList.remove('show'); return; }
     const mainVal = resBox.querySelector('.calc-main-val');
-    const labelTxt = (resBox.querySelector('div')?.textContent || 'النتيجة').trim();
+    const firstDiv = resBox.querySelector('div');
+    const labelTxt = (firstDiv && firstDiv !== mainVal ? firstDiv.textContent : 'النتيجة').replace(/\s+/g, ' ').trim();
     const numTxt = (mainVal ? mainVal.textContent : resBox.textContent).replace(/\s+/g, ' ').trim();
     if (!numTxt) { bar.classList.remove('show'); return; }
-    valEl.textContent = `${labelTxt}: ${numTxt}`;
+    const isLtrMain = !!(mainVal && mainVal.classList.contains('ltr'));
+    valEl.textContent = '';
+    const lblEl = document.createElement('span');
+    lblEl.className = 'calc-sticky-lbl';
+    lblEl.textContent = labelTxt;
+    const numEl = document.createElement('span');
+    numEl.className = 'calc-sticky-num' + (isLtrMain ? ' ltr' : '');
+    numEl.textContent = numTxt;
+    valEl.appendChild(lblEl);
+    valEl.appendChild(numEl);
     bar.classList.add('show');
   }
 

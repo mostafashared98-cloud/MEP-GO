@@ -1,8 +1,8 @@
-# MEP Go — by Tefa (Offline PWA — V3.2.1)
+# MEP Go — by Tefa (Offline PWA — V3.2.2)
 
 تطبيق ويب أوفلاين 100% (Flat Modular Zero-Build PWA) مخصص لمهندس الميكانيكا والمكتب الفني والموقع.
 
-## المميزات الأساسية (V3.2.1)
+## المميزات الأساسية (V3.2.2)
 - **19 حاسبة هندسية سريعة (HVAC / Plumbing / Fire / General)** مبنية على الأكواد (ASHRAE / SMACNA / IPC 2021 / NFPA 13 & 2001 / ASPE / MSS SP-58) مع شريط نتيجة عائم (Sticky Result Bar) وحصر مبدئي (MTO).
 - **19 كارت قاعدة معرفة (KB)** بصيغة Smart Merge JSON قابلة للبحث والتعديل.
 - **6 قوائم استلام (IR Checklists) ومؤقت اختبارات موقع** (كبس بولي، غمر صرف، هيدروستاتيك حريق، دخان دكت).

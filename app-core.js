@@ -732,7 +732,7 @@
     // Row 1: Title Banner (merged A1:H1)
     rows.push(`<row r="1" ht="28" customHeight="1">${cellStr('A1', title, 1)}</row>`);
     // Row 2: Subtitle / Date / Standard (merged A2:H2)
-    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  المرجع: ASHRAE / SMACNA  |  عدد المقاطع: ${items.length}  |  MEP Go — by Tefa V3.2.1`, 2)}</row>`);
+    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  المرجع: ASHRAE / SMACNA  |  عدد المقاطع: ${items.length}  |  MEP Go — by Tefa V3.2.2`, 2)}</row>`);
     // Row 3: Blank spacer
     rows.push(`<row r="3" ht="8" customHeight="1"/>`);
     // Row 4: Table Header
@@ -877,14 +877,14 @@
   function buildHangersMtoXlsxBytes(items, meta) {
     const title = (meta && meta.title) || 'حصر ومشتريات التحاميل والمثبّتات (Hangers PR / MTO)';
     const dateStr = (meta && meta.date) || new Date().toISOString().slice(0, 10);
-    const subInfo = (meta && meta.subtitle) || 'MEP Go — by Tefa V3.2.1';
+    const subInfo = (meta && meta.subtitle) || 'MEP Go — by Tefa V3.2.2';
     const cellStr = (ref, val, s) => `<c r="${ref}" t="inlineStr" s="${s}"><is><t>${xmlEsc(val)}</t></is></c>`;
     const cellNum = (ref, val, s) => `<c r="${ref}" s="${s}"><v>${Number(val).toFixed(2)}</v></c>`;
     const cellInt = (ref, val, s) => `<c r="${ref}" s="${s}"><v>${Math.round(Number(val))}</v></c>`;
 
     const rows = [];
     rows.push(`<row r="1" ht="28" customHeight="1">${cellStr('A1', title, 1)}</row>`);
-    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  ${subInfo}  |  MEP Go — by Tefa V3.2.1`, 2)}</row>`);
+    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  ${subInfo}  |  MEP Go — by Tefa V3.2.2`, 2)}</row>`);
     rows.push(`<row r="3" ht="8" customHeight="1"/>`);
 
     const headers = ['م', 'البند / الخامة (Item)', 'المواصفة والمقاس (Spec)', 'الوحدة (Unit)', 'الكمية (Qty)', 'ملاحظات تنفيذية (Notes)'];
@@ -1052,7 +1052,7 @@
       <div class="ps-section"><div class="ps-sec-title">✅ جلسات الفحص والاختبارات الميدانية (${proj.savedTests.length})</div>${testsHtml}</div>
       ${notesSection}
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.1.1)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.2)</span>
         <span>حسابات وملاحظات ميدانية للمراجعة الهندسية</span>
       </div>`;
     triggerA4Print(`MEP_Project_${proj.name}_${today}`, htmlBody);
@@ -1090,7 +1090,7 @@
       </div>
       ${cardsHtml}
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.1.1)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.2)</span>
         <span>سجل خبرات هندسية شخصية</span>
       </div>`;
     triggerA4Print(`MEP_Experience_Archive_${today}`, htmlBody);
@@ -1136,7 +1136,7 @@
         </table>
       </div>
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.1)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.2)</span>
         <span>${today}</span>
       </div>`;
     triggerA4Print(`MEP_Test_Certificate_${t.title}_${today}`, htmlBody);
@@ -1219,13 +1219,13 @@
     return `<svg viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;" role="img" aria-label="رسم قطاع دكت التكييف والتحميلة">
       <rect x="0" y="0" width="500" height="200" rx="10" fill="var(--surface-2)"/>
       <rect x="30" y="16" width="440" height="14" fill="var(--border)"/>
-      <text x="250" y="27" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-muted)">سقف خرساني (Concrete Slab)</text>
+      <text x="250" y="27" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="700" fill="var(--text-muted)">سقف خرساني (\u2066Concrete Slab\u2069)</text>
       <line x1="75" y1="30" x2="75" y2="148" stroke="var(--accent)" stroke-width="2.5"/>
       <line x1="205" y1="30" x2="205" y2="148" stroke="var(--accent)" stroke-width="2.5"/>
       <rect x="85" y="72" width="110" height="66" rx="4" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2.5"/>
       <line x1="65" y1="144" x2="215" y2="144" stroke="var(--text)" stroke-width="4"/>
       <text x="140" y="102" text-anchor="middle" font-size="12" font-weight="800" fill="var(--primary)">${w} × ${h} mm</text>
-      <text x="140" y="119" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">تيش Ø ${rod} mm</text>
+      <text x="140" y="119" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" fill="var(--text-muted)">تيش \u2066Ø ${rod} mm\u2069</text>
       <text x="140" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">قطاع عرضي (زاوية تحميل)</text>
       <rect x="255" y="78" width="205" height="54" rx="3" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
       <line x1="285" y1="30" x2="285" y2="138" stroke="var(--accent)" stroke-width="2.5"/>
@@ -1233,7 +1233,7 @@
       <line x1="285" y1="54" x2="425" y2="54" stroke="var(--danger)" stroke-width="1.8"/>
       <polygon points="285,54 293,50 293,58" fill="var(--danger)"/>
       <polygon points="425,54 417,50 417,58" fill="var(--danger)"/>
-      <text x="355" y="48" text-anchor="middle" font-size="12" font-weight="800" fill="var(--danger)">المسافة ≤ ${sp} m</text>
+      <text x="355" y="48" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="12" font-weight="800" fill="var(--danger)">المسافة \u2066≤ ${sp} m\u2069</text>
       <text x="355" y="109" text-anchor="middle" font-size="11" font-weight="700" fill="var(--primary)">مسار الدكت الأفقي</text>
       <text x="355" y="168" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">مسافة التحاميل (SMACNA)</text>
     </svg>`;
@@ -1244,7 +1244,7 @@
     return `<svg viewBox="0 0 500 200" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;" role="img" aria-label="رسم قطاع دكت دائري وتحميلة">
       <rect x="0" y="0" width="500" height="200" rx="10" fill="var(--surface-2)"/>
       <rect x="30" y="16" width="440" height="14" fill="var(--border)"/>
-      <text x="250" y="27" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--text-muted)">سقف خرساني (Concrete Slab)</text>
+      <text x="250" y="27" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="700" fill="var(--text-muted)">سقف خرساني (\u2066Concrete Slab\u2069)</text>
       <line x1="140" y1="30" x2="140" y2="66" stroke="var(--accent)" stroke-width="3"/>
       <circle cx="140" cy="106" r="40" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2.5"/>
       <circle cx="140" cy="106" r="43" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6,3"/>
@@ -1256,7 +1256,7 @@
       <line x1="290" y1="54" x2="425" y2="54" stroke="var(--danger)" stroke-width="1.8"/>
       <polygon points="290,54 298,50 298,58" fill="var(--danger)"/>
       <polygon points="425,54 417,50 417,58" fill="var(--danger)"/>
-      <text x="358" y="48" text-anchor="middle" font-size="12" font-weight="800" fill="var(--danger)">المسافة ≤ ${sp} m</text>
+      <text x="358" y="48" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="12" font-weight="800" fill="var(--danger)">المسافة \u2066≤ ${sp} m\u2069</text>
       <text x="358" y="109" text-anchor="middle" font-size="11" font-weight="700" fill="var(--primary)">مسار الدكت الدائري</text>
       <text x="358" y="170" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">مسافة التحاميل (SMACNA)</text>
     </svg>`;

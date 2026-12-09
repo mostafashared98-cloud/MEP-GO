@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mep-go-v3.2.1';
+const CACHE_NAME = 'mep-go-v3.2.2';
 const NETWORK_TIMEOUT_MS = 2500;
 const ASSETS = [
   './',

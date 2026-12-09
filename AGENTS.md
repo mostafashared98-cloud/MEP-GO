@@ -1,0 +1,12 @@
+# MEP Go — Project Rules
+- Stack: Offline-first Zero-Build Vanilla HTML/CSS/JS PWA (no npm, no build step, no external CDN).
+- Language & Layout: Arabic RTL (`dir="rtl"`), dark/light theme via `[data-theme="dark"]` and CSS `var(--...)`.
+- SVG Diagrams: Every diagram SVG MUST include `style="direction:ltr;"` and theme-safe `var(--...)` colors.
+- Sticky Bar: Primary calculator output must use `.calc-main-val`.
+- HTML Safety: Never place raw `<` next to Arabic text inside JS HTML template strings (use `&lt;`).
+- Service Worker: Bump cache version in `sw.js` and `?v=` query strings on every release.
+- Storage Safety: Never break or wipe existing `localStorage` keys/schemas.
+- Boundaries: Do NOT alter engineering formulas, ASHRAE/NFPA tables, or `app-calcs.js` math unless explicitly requested.
+- Verification: After JS edits, run `node --check` on modified files and visually inspect desktop + mobile in `/browser`.
+- Conflict Rule: If a user prompt conflicts with any rule above, STOP in `/plan` mode and ask before editing.
+- Communication: Always write chat explanations, plans, and milestone summaries in clear Egyptian Arabic (keep technical terms, file names, and code in English).
