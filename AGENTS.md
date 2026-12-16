@@ -1,6 +1,7 @@
 # MEP Go — Project Rules
 - Stack: Offline-first Zero-Build Vanilla HTML/CSS/JS PWA (no npm, no build step, no external CDN).
 - Language & Layout: Arabic RTL (`dir="rtl"`), dark/light theme via `[data-theme="dark"]` and CSS `var(--...)`.
+- BiDi Safety: Keep raw data strings clean; isolate mixed technical/numeric UI tokens at render-time via `MEP.formatBidiText()` / `MEP.formatBidiHtml()` (`<bdi dir="ltr" class="bidi-ltr">`) and keep RTL `←` arrows outside `<bdi>`.
 - SVG Diagrams: Every diagram SVG MUST include `style="direction:ltr;"` and theme-safe `var(--...)` colors.
 - Sticky Bar: Primary calculator output must use `.calc-main-val`.
 - HTML Safety: Never place raw `<` next to Arabic text inside JS HTML template strings (use `&lt;`).

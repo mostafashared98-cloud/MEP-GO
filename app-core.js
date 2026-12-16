@@ -321,6 +321,211 @@
     return String(str || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
   }
 
+  function splitTopLevelSpecRules(rawStr) {
+    const s = String(rawStr == null ? '' : rawStr).trim();
+    if (!s) return [];
+    const parts = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '(') { depth++; continue; }
+      if (ch === ')') { if (depth > 0) depth--; continue; }
+      if (depth === 0 && (ch === '·' || ch === '|')) {
+        if (i > 0 && i + 1 < s.length && /\s/.test(s[i - 1]) && /\s/.test(s[i + 1])) {
+          const piece = s.slice(start, i).trim();
+          if (piece) parts.push(piece);
+          let j = i + 1;
+          while (j < s.length && /\s/.test(s[j])) j++;
+          start = j;
+          i = j - 1;
+        }
+      }
+    }
+    const tail = s.slice(start).trim();
+    if (tail) parts.push(tail);
+    return parts;
+  }
+
+  const BIDI_AR_RE = /[\u0600-\u06FF]/;
+  const BIDI_TECH_ANY_RE = /[A-Za-z0-9\u00BC-\u00BE\u2150-\u215E\u00B0"<>≤≥±→]/;
+  const BIDI_TECH_RUN_RE = /https?:\/\/[^\s<>"')]+|(?:[<>≤≥±~≈+\-−×Ø@][ \t]*){0,2}[A-Za-z0-9\u00BC-\u00BE\u2150-\u215E]+(?:(?:[.,:\/×–\-→=+°%²³"'−~≈±<>≤≥Ø@·]+|[ \t]+(?:[+\-−×Ø≤≥<>±→~≈][ \t]*)?)[A-Za-z0-9\u00BC-\u00BE\u2150-\u215E]+)*(?:"|'|°[CF]?|%|²|³|×)?(?:°م|[ \t]*(?:م\/ث|م²|م³|سم|مم|م)(?![\u0600-\u06FF]))?/g;
+
+  function formatBidiInlineChunk(rawChunk) {
+    const s = String(rawChunk || '');
+    if (!s) return '';
+    if (!BIDI_AR_RE.test(s) && !s.includes('\u2190') && !/\s[·|]\s/.test(s) && BIDI_TECH_ANY_RE.test(s)) {
+      const mWrap = s.match(/^([\s\u2022•▪▸►\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]*)(.*?)(\s*)$/u);
+      if (mWrap && mWrap[2]) {
+        return esc(mWrap[1]) + `<bdi dir="ltr" class="bidi-ltr">${esc(mWrap[2])}</bdi>` + esc(mWrap[3]);
+      }
+    }
+    // Split on top-level balanced parentheses first
+    let out = '';
+    let i = 0;
+    let plainStart = 0;
+
+    const processPlain = (seg) => {
+      if (!seg) return '';
+      if (!BIDI_AR_RE.test(seg) && BIDI_TECH_ANY_RE.test(seg) && !/\s[·|]\s/.test(seg)) {
+        const mLead = seg.match(/^(\s*)(.*?)(\s*)$/);
+        if (mLead && mLead[2]) {
+          return esc(mLead[1]) + `<bdi dir="ltr" class="bidi-ltr">${esc(mLead[2])}</bdi>` + esc(mLead[3]);
+        }
+      }
+      let res = '';
+      let lastIdx = 0;
+      BIDI_TECH_RUN_RE.lastIndex = 0;
+      let m;
+      while ((m = BIDI_TECH_RUN_RE.exec(seg)) !== null) {
+        let tok = m[0];
+        let start = m.index;
+        let trail = '';
+        // Strip trailing Arabic prose units (م/ث, م², م³, سم, مم, م) so Arabic reading order stays natural;
+        // only keep °م attached to temperature digits so ° does not detach onto the wrong token.
+        if (!/°م$/.test(tok)) {
+          const mArUnit = tok.match(/(\s*(?:م\/ث|م²|م³|سم|مم|م))$/);
+          if (mArUnit) {
+            trail = mArUnit[1] + trail;
+            tok = tok.slice(0, tok.length - mArUnit[1].length);
+          }
+        }
+        const mTrim = tok.match(/([.,:;!?\-–\s]+)$/);
+        if (mTrim) {
+          trail = mTrim[1] + trail;
+          tok = tok.slice(0, tok.length - mTrim[1].length);
+        }
+        if (!tok || !BIDI_TECH_ANY_RE.test(tok)) continue;
+        // Skip single plain English/punctuation noise? Keep all digits, fractions, operators, Latin words >=1 char
+        res += esc(seg.slice(lastIdx, start));
+        res += `<bdi dir="ltr" class="bidi-ltr">${esc(tok)}</bdi>` + esc(trail);
+        lastIdx = start + m[0].length;
+      }
+      res += esc(seg.slice(lastIdx));
+      return res;
+    };
+
+    while (i < s.length) {
+      if (s[i] === '(') {
+        let depth = 1;
+        let j = i + 1;
+        while (j < s.length && depth > 0) {
+          if (s[j] === '(') depth++;
+          else if (s[j] === ')') depth--;
+          j++;
+        }
+        if (depth === 0) {
+          if (i > plainStart) out += processPlain(s.slice(plainStart, i));
+          const inner = s.slice(i + 1, j - 1);
+          if (!BIDI_AR_RE.test(inner) && !inner.includes('\u2190') && BIDI_TECH_ANY_RE.test(inner)) {
+            out += `<bdi dir="ltr" class="bidi-ltr">${esc('(' + inner + ')')}</bdi>`;
+          } else {
+            out += esc('(') + formatBidiLine(inner) + esc(')');
+          }
+          i = j;
+          plainStart = j;
+          continue;
+        }
+      }
+      i++;
+    }
+    if (plainStart < s.length) out += processPlain(s.slice(plainStart));
+    return out;
+  }
+
+  function formatBidiLine(line) {
+    if (!line) return '';
+    // Crucial Arrow Rule: keep RTL ← outside <bdi> while isolating each side separately (respecting parens)
+    let out = '';
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < line.length; i++) {
+      if (line[i] === '(') depth++;
+      else if (line[i] === ')' && depth > 0) depth--;
+      else if (depth === 0 && line[i] === '\u2190') {
+        let lEnd = i;
+        while (lEnd > start && /\s/.test(line[lEnd - 1])) lEnd--;
+        let rStart = i + 1;
+        while (rStart < line.length && /\s/.test(line[rStart])) rStart++;
+        out += formatBidiInlineChunk(line.slice(start, lEnd));
+        out += esc(line.slice(lEnd, rStart));
+        start = rStart;
+        i = rStart - 1;
+      }
+    }
+    out += formatBidiInlineChunk(line.slice(start));
+    return out;
+  }
+
+  function formatBidiText(rawStr) {
+    const s = String(rawStr == null ? '' : rawStr);
+    if (!s) return '';
+    const parts = s.split(/(\r?\n)/);
+    let out = '';
+    for (let i = 0; i < parts.length; i++) {
+      if (i % 2 === 1) out += parts[i];
+      else out += formatBidiLine(parts[i]);
+    }
+    return out;
+  }
+
+  function renderSpecValueHtml(rawVal) {
+    const parts = splitTopLevelSpecRules(rawVal);
+    if (parts.length >= 2) {
+      return {
+        isPills: true,
+        html: `<span class="spec-pills" dir="rtl">${parts.map(p => `<span class="spec-pill" dir="rtl">${formatBidiText(p)}</span>`).join('')}</span>`
+      };
+    }
+    return { isPills: false, html: formatBidiText(rawVal) };
+  }
+
+  const BIDI_VOID_TAGS = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+  const BIDI_PROT_TAGS = new Set(['svg','script','style','option','textarea','bdi']);
+  function decodeBasicEntities(s) {
+    return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  }
+  function formatBidiHtml(htmlStr) {
+    const src = String(htmlStr == null ? '' : htmlStr);
+    if (!src) return '';
+    const tagRe = /<(\/?)([a-zA-Z0-9]+)([^>]*)>/g;
+    const stack = [];
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = tagRe.exec(src)) !== null) {
+      if (m.index > last) {
+        const txt = src.slice(last, m.index);
+        if (stack.some(x => x.prot) || !txt.trim()) {
+          out += txt;
+        } else {
+          out += formatBidiText(decodeBasicEntities(txt));
+        }
+      }
+      out += m[0];
+      const isClose = m[1] === '/';
+      const tag = m[2].toLowerCase();
+      const attrs = m[3] || '';
+      const selfClose = /\/\s*$/.test(attrs) || BIDI_VOID_TAGS.has(tag);
+      if (isClose) {
+        for (let k = stack.length - 1; k >= 0; k--) {
+          if (stack[k].tag === tag) { stack.length = k; break; }
+        }
+      } else if (!selfClose) {
+        const hasLtrCls = /\bclass\s*=\s*["'][^"']*\b(?:ltr|en-inline|bidi-ltr)\b/i.test(attrs);
+        const isProt = BIDI_PROT_TAGS.has(tag) || hasLtrCls;
+        stack.push({ tag, prot: isProt });
+      }
+      last = tagRe.lastIndex;
+    }
+    if (last < src.length) {
+      const tail = src.slice(last);
+      if (stack.some(x => x.prot) || !tail.trim()) out += tail;
+      else out += formatBidiText(decodeBasicEntities(tail));
+    }
+    return out;
+  }
+
   function playAlarmBeep() {
     try {
       if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 400]);
@@ -373,7 +578,7 @@
       modalStack = [];
     }
     currentModalMeta = meta && meta.reopen ? meta : null;
-    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalTitle').innerHTML = formatBidiText(title);
     document.getElementById('modalContent').innerHTML = html;
     document.getElementById('btnModalBack').style.display = modalStack.length ? 'inline-flex' : 'none';
     document.getElementById('modalBackdrop').classList.add('open');
@@ -732,7 +937,7 @@
     // Row 1: Title Banner (merged A1:H1)
     rows.push(`<row r="1" ht="28" customHeight="1">${cellStr('A1', title, 1)}</row>`);
     // Row 2: Subtitle / Date / Standard (merged A2:H2)
-    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  المرجع: ASHRAE / SMACNA  |  عدد المقاطع: ${items.length}  |  MEP Go — by Tefa V3.2.2`, 2)}</row>`);
+    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  المرجع: ASHRAE / SMACNA  |  عدد المقاطع: ${items.length}  |  MEP Go — by Tefa V3.2.3`, 2)}</row>`);
     // Row 3: Blank spacer
     rows.push(`<row r="3" ht="8" customHeight="1"/>`);
     // Row 4: Table Header
@@ -877,14 +1082,14 @@
   function buildHangersMtoXlsxBytes(items, meta) {
     const title = (meta && meta.title) || 'حصر ومشتريات التحاميل والمثبّتات (Hangers PR / MTO)';
     const dateStr = (meta && meta.date) || new Date().toISOString().slice(0, 10);
-    const subInfo = (meta && meta.subtitle) || 'MEP Go — by Tefa V3.2.2';
+    const subInfo = (meta && meta.subtitle) || 'MEP Go — by Tefa V3.2.3';
     const cellStr = (ref, val, s) => `<c r="${ref}" t="inlineStr" s="${s}"><is><t>${xmlEsc(val)}</t></is></c>`;
     const cellNum = (ref, val, s) => `<c r="${ref}" s="${s}"><v>${Number(val).toFixed(2)}</v></c>`;
     const cellInt = (ref, val, s) => `<c r="${ref}" s="${s}"><v>${Math.round(Number(val))}</v></c>`;
 
     const rows = [];
     rows.push(`<row r="1" ht="28" customHeight="1">${cellStr('A1', title, 1)}</row>`);
-    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  ${subInfo}  |  MEP Go — by Tefa V3.2.2`, 2)}</row>`);
+    rows.push(`<row r="2" ht="20" customHeight="1">${cellStr('A2', `التاريخ: ${dateStr}  |  ${subInfo}  |  MEP Go — by Tefa V3.2.3`, 2)}</row>`);
     rows.push(`<row r="3" ht="8" customHeight="1"/>`);
 
     const headers = ['م', 'البند / الخامة (Item)', 'المواصفة والمقاس (Spec)', 'الوحدة (Unit)', 'الكمية (Qty)', 'ملاحظات تنفيذية (Notes)'];
@@ -1023,20 +1228,20 @@
     const today = new Date().toISOString().slice(0, 10);
     const hidePrivateNotes = !!state.privacyMode;
     const calcsHtml = proj.savedCalcs.length
-      ? `<table class="ps-table"><thead><tr><th style="width:90px;">التاريخ</th><th>تفاصيل الحساب والنتائج</th></tr></thead><tbody>${proj.savedCalcs.map(c => `<tr><td class="ltr">${esc(c.date)}</td><td style="white-space:pre-wrap;">${esc(c.text)}</td></tr>`).join('')}</tbody></table>`
+      ? `<table class="ps-table"><thead><tr><th style="width:90px;">التاريخ</th><th>تفاصيل الحساب والنتائج</th></tr></thead><tbody>${proj.savedCalcs.map(c => `<tr><td class="ltr">${esc(c.date)}</td><td style="white-space:pre-wrap;">${formatBidiText(c.text)}</td></tr>`).join('')}</tbody></table>`
       : '<div class="ps-card-body" style="color:#64748b;">لا توجد حسابات محفوظة في هذا المشروع.</div>';
     const testsHtml = proj.savedTests.length
-      ? `<table class="ps-table"><thead><tr><th style="width:90px;">التاريخ</th><th>تفاصيل جلسة الاستلام / الاختبار</th></tr></thead><tbody>${proj.savedTests.map(t => `<tr><td class="ltr">${esc(t.date)}</td><td style="white-space:pre-wrap;">${esc(t.text)}</td></tr>`).join('')}</tbody></table>`
+      ? `<table class="ps-table"><thead><tr><th style="width:90px;">التاريخ</th><th>تفاصيل جلسة الاستلام / الاختبار</th></tr></thead><tbody>${proj.savedTests.map(t => `<tr><td class="ltr">${esc(t.date)}</td><td style="white-space:pre-wrap;">${formatBidiText(t.text)}</td></tr>`).join('')}</tbody></table>`
       : '<div class="ps-card-body" style="color:#64748b;">لا توجد اختبارات أو جلسات فحص مسجلة.</div>';
     const notesSection = hidePrivateNotes
       ? `<div class="ps-section"><div class="ps-sec-title">📝 ملاحظات المشروع</div><div class="ps-card"><div class="ps-card-body" style="color:#64748b;">تم إخفاء الملاحظات الخاصة تلقائياً لأن وضع الخصوصية (Privacy Mode) مفعّل.</div></div></div>`
-      : `<div class="ps-section"><div class="ps-sec-title">📝 قرارات الاستشاري وملاحظات المشروع (${proj.notes.length})</div>${proj.notes.length ? proj.notes.map(n => `<div class="ps-card"><div class="ps-card-head"><span>ملاحظة مشروع</span><span class="ps-badge ltr">${esc(n.date)}</span></div><div class="ps-card-body">${esc(n.text)}</div></div>`).join('') : '<div class="ps-card-body" style="color:#64748b;">لا توجد ملاحظات مسجلة.</div>'}</div>`;
+      : `<div class="ps-section"><div class="ps-sec-title">📝 قرارات الاستشاري وملاحظات المشروع (${proj.notes.length})</div>${proj.notes.length ? proj.notes.map(n => `<div class="ps-card"><div class="ps-card-head"><span>ملاحظة مشروع</span><span class="ps-badge ltr">${esc(n.date)}</span></div><div class="ps-card-body">${formatBidiText(n.text)}</div></div>`).join('') : '<div class="ps-card-body" style="color:#64748b;">لا توجد ملاحظات مسجلة.</div>'}</div>`;
 
     const htmlBody = `
       <div class="ps-header">
         <div>
           <div class="ps-brand">MEP GO — BY TEFA · TECHNICAL REPORT</div>
-          <div class="ps-title">تقرير مشروع: ${esc(proj.name)}</div>
+          <div class="ps-title">تقرير مشروع: ${formatBidiText(proj.name)}</div>
         </div>
         <div class="ps-meta">
           <div>تاريخ التقرير: <strong class="ltr">${today}</strong></div>
@@ -1052,7 +1257,7 @@
       <div class="ps-section"><div class="ps-sec-title">✅ جلسات الفحص والاختبارات الميدانية (${proj.savedTests.length})</div>${testsHtml}</div>
       ${notesSection}
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.2)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.3)</span>
         <span>حسابات وملاحظات ميدانية للمراجعة الهندسية</span>
       </div>`;
     triggerA4Print(`MEP_Project_${proj.name}_${today}`, htmlBody);
@@ -1071,11 +1276,11 @@
     const cardsHtml = list.map((e, i) => `
       <div class="ps-card">
         <div class="ps-card-head">
-          <span>${i + 1}. ${esc(e.title)}</span>
+          <span>${i + 1}. ${formatBidiText(e.title)}</span>
           <span><span class="ps-badge">${esc(e.discipline)}</span> <span class="ps-badge">${esc(e.isDraft ? 'مسودة' : e.tag)}</span> <span class="ps-badge ltr">${esc(e.date)}</span></span>
         </div>
-        ${e.lesson ? `<div class="ps-card-body"><strong>الخلاصة الهندسية:</strong> ${esc(e.lesson)}</div>` : ''}
-        ${e.journal ? `<div class="ps-card-body" style="margin-top:4px;color:#475569;"><strong>تفاصيل الموقف:</strong> ${esc(e.journal)}</div>` : ''}
+        ${e.lesson ? `<div class="ps-card-body"><strong>الخلاصة الهندسية:</strong> ${formatBidiText(e.lesson)}</div>` : ''}
+        ${e.journal ? `<div class="ps-card-body" style="margin-top:4px;color:#475569;"><strong>تفاصيل الموقف:</strong> ${formatBidiText(e.journal)}</div>` : ''}
       </div>`).join('');
     const htmlBody = `
       <div class="ps-header">
@@ -1090,7 +1295,7 @@
       </div>
       ${cardsHtml}
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.2)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.3)</span>
         <span>سجل خبرات هندسية شخصية</span>
       </div>`;
     triggerA4Print(`MEP_Experience_Archive_${today}`, htmlBody);
@@ -1103,27 +1308,27 @@
     const rowsHtml = lines.map(l => {
       const idx = l.indexOf(':');
       if (idx > 0 && idx < 40) {
-        return `<tr><td style="width:36%;font-weight:700;background:#f8fafc;">${esc(l.slice(0, idx).trim())}</td><td>${esc(l.slice(idx + 1).trim())}</td></tr>`;
+        return `<tr><td style="width:36%;font-weight:700;background:#f8fafc;">${formatBidiText(l.slice(0, idx).trim())}</td><td>${formatBidiText(l.slice(idx + 1).trim())}</td></tr>`;
       }
-      return `<tr><td colspan="2">${esc(l.trim())}</td></tr>`;
+      return `<tr><td colspan="2">${formatBidiText(l.trim())}</td></tr>`;
     }).join('');
     const htmlBody = `
       <div class="ps-header">
         <div>
           <div class="ps-brand">MEP GO — BY TEFA · SITE TEST CERTIFICATE</div>
-          <div class="ps-title">محضر اختبار موقع: ${esc(t.title)}</div>
+          <div class="ps-title">محضر اختبار موقع: ${formatBidiText(t.title)}</div>
         </div>
         <div class="ps-meta">
           <div>التاريخ: ${today} · ${nowTime}</div>
-          <div>المشروع / المنطقة: ${esc(loc || 'غير محدد')}</div>
-          ${timerInfo ? `<div>المؤقت: ${esc(timerInfo)}</div>` : ''}
+          <div>المشروع / المنطقة: ${formatBidiText(loc || 'غير محدد')}</div>
+          ${timerInfo ? `<div>المؤقت: ${formatBidiText(timerInfo)}</div>` : ''}
         </div>
       </div>
       <div class="ps-section">
         <div class="ps-sec-title">📋 بيانات وقراءات الاختبار الميداني</div>
         <table class="ps-table">
           <thead><tr><th>البند</th><th>القيمة / القراءة والنتيجة</th></tr></thead>
-          <tbody>${rowsHtml || `<tr><td colspan="2">${esc(t.summary || '')}</td></tr>`}</tbody>
+          <tbody>${rowsHtml || `<tr><td colspan="2">${formatBidiText(t.summary || '')}</td></tr>`}</tbody>
         </table>
       </div>
       <div class="ps-section" style="margin-top:24px;">
@@ -1136,7 +1341,7 @@
         </table>
       </div>
       <div class="ps-footer">
-        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.2)</span>
+        <span>تم التوليد أوفلاين عبر MEP Go — by Tefa (V3.2.3)</span>
         <span>${today}</span>
       </div>`;
     triggerA4Print(`MEP_Test_Certificate_${t.title}_${today}`, htmlBody);
@@ -1211,7 +1416,158 @@
       <circle cx="598" cy="126" r="4.5" fill="var(--danger)"/>
       <circle cx="622" cy="126" r="4.5" fill="var(--info)"/>
       <text x="610" y="143" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--text)">140–150 سم</text>
-      <text x="610" y="34" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">خلوص ≥ 40–50 سم</text>
+      <text x="610" y="34" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="800" fill="var(--danger)">خلوص \u2066≥ 40–50\u2069 سم</text>
+    </svg>`;
+  }
+
+  function getVentSvgPack(which) {
+    const key = which || 'fan_install';
+    if (key === 'fan_install') {
+      return `<svg viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <rect x="4" y="4" width="632" height="242" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+        <text x="320" y="26" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="13" font-weight="800" fill="var(--primary)">قواعد تركيب المروحة (\u2066Fan Installation\u2069 — مسافة \u20662.5D–3D\u2069)</text>
+        <!-- Left Straight Duct (Inlet) -->
+        <rect x="52" y="96" width="150" height="58" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
+        <text x="127" y="129" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="12" font-weight="700" fill="var(--text)">دكت مستقيم \u20662.5D–3D\u2069</text>
+        <!-- Left Canvas -->
+        <rect x="202" y="94" width="18" height="62" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3,2"/>
+        <text x="211" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">Canvas</text>
+        <!-- Fan Body -->
+        <rect x="220" y="86" width="90" height="78" rx="10" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="2.5"/>
+        <circle cx="265" cy="125" r="24" fill="var(--surface)" stroke="var(--primary)" stroke-width="2"/>
+        <path d="M265 103 L271 125 L265 147 L259 125 Z M243 125 L265 119 L287 125 L265 131 Z" fill="var(--primary)" opacity="0.85"/>
+        <text x="265" y="180" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11" font-weight="800" fill="var(--text)">المروحة (\u2066Fan\u2069)</text>
+        <!-- Right Canvas -->
+        <rect x="310" y="94" width="18" height="62" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3,2"/>
+        <text x="319" y="84" text-anchor="middle" font-size="10" font-weight="700" fill="var(--accent)">Canvas</text>
+        <!-- Right Straight Duct (Outlet) -->
+        <rect x="328" y="96" width="135" height="58" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
+        <text x="395" y="129" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="12" font-weight="700" fill="var(--text)">مستقيم \u20662.5D–3D\u2069</text>
+        <!-- Diverging Transition <= 7 deg -->
+        <polygon points="463,96 565,78 565,172 463,154" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
+        <text x="516" y="120" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11" font-weight="800" fill="var(--info)">توسيع \u2066≤ 7°\u2069</text>
+        <text x="516" y="137" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10" fill="var(--text-muted)">تضييق \u2066≤ 15°\u2069</text>
+        <!-- Airflow arrows -->
+        <path d="M20 125 L46 125 M572 125 L612 125" stroke="var(--primary)" stroke-width="2.5"/>
+        <polygon points="48,125 40,120 40,130" fill="var(--primary)"/>
+        <polygon points="616,125 606,119 606,131" fill="var(--primary)"/>
+        <!-- Bottom notes -->
+        <rect x="24" y="198" width="592" height="36" rx="8" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1"/>
+        <text x="320" y="220" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11" font-weight="700" fill="var(--danger)">🚫 ممنوع تركيب كوع مباشر على الفلانشة (حد أدنى مطلق \u20661.5D\u2069 في الأماكن الضيقة) · وصلة \u2066Canvas\u2069 بعرض \u206610–15 cm\u2069</text>
+      </svg>`;
+    }
+    if (key === 'kitchen_hood') {
+      return `<svg viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <rect x="4" y="4" width="632" height="262" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+        <text x="320" y="25" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="13" font-weight="800" fill="var(--primary)">هود المطبخ التجاري (\u2066ASHRAE 154 — Wall-Mounted\u2069)</text>
+        <!-- Wall on right -->
+        <rect x="520" y="42" width="18" height="196" fill="var(--border)"/>
+        <text x="565" y="145" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-muted)">حائط</text>
+        <!-- Floor -->
+        <line x1="28" y1="238" x2="538" y2="238" stroke="var(--text)" stroke-width="2"/>
+        <!-- Grease Duct + Collar -->
+        <rect x="415" y="40" width="46" height="40" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
+        <text x="348" y="57" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--danger)">Grease Duct (1800–2200 FPM)</text>
+        <text x="348" y="72" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10" fill="var(--text-muted)">\u2066Collar ≤ 900 FPM\u2069 · صاج أسود \u20661.5–2mm\u2069</text>
+        <!-- Canopy Hood -->
+        <polygon points="335,126 520,126 520,80 390,80" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="2.5"/>
+        <text x="445" y="108" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11.5" font-weight="800" fill="var(--primary)">هود \u2066SS 304 (1.2mm)\u2069</text>
+        <!-- Cooking Equipment -->
+        <rect x="385" y="182" width="135" height="56" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="452" y="214" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11.5" font-weight="700" fill="var(--text)">معدات الطهي (\u2066Cooking\u2069)</text>
+        <!-- Overhang 30 cm dimension -->
+        <line x1="335" y1="138" x2="385" y2="138" stroke="var(--danger)" stroke-width="2"/>
+        <line x1="335" y1="130" x2="335" y2="182" stroke="var(--danger)" stroke-width="1.2" stroke-dasharray="3,3"/>
+        <text x="360" y="153" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--danger)">Overhang 30cm</text>
+        <text x="360" y="166" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9.5" fill="var(--text-muted)">(أجناب \u206615–30cm\u2069)</text>
+        <!-- Height 1.95-2.0m dimension -->
+        <line x1="286" y1="126" x2="286" y2="238" stroke="var(--primary)" stroke-width="1.8"/>
+        <line x1="278" y1="126" x2="294" y2="126" stroke="var(--primary)" stroke-width="1.8"/>
+        <line x1="278" y1="238" x2="294" y2="238" stroke="var(--primary)" stroke-width="1.8"/>
+        <text x="234" y="186" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11" font-weight="800" fill="var(--primary)">ارتفاع \u20661.95–2.0 m\u2069</text>
+        <!-- Makeup Air Diffuser behind chef -->
+        <rect x="85" y="48" width="110" height="24" rx="4" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
+        <text x="140" y="64" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--info)">Makeup Air 85–90%</text>
+        <path d="M140 74 L140 124 M110 74 L95 118 M170 74 L185 118" stroke="var(--info)" stroke-width="1.8" stroke-dasharray="4,3"/>
+        <text x="140" y="146" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--info)">دفيوزر تعويض خلف الشيف</text>
+        <text x="140" y="162" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9.5" fill="var(--text-muted)">(\u2066Double Hood\u2069 لو المطبخ مكيف)</text>
+      </svg>`;
+    }
+    if (key === 'garage_split') {
+      return `<svg viewBox="0 0 640 270" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+        <rect x="4" y="4" width="632" height="262" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+        <text x="320" y="25" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="13" font-weight="800" fill="var(--primary)">قطاع تهوية وسحب دخان الجراج (الكود المصري — تقسيم \u2066⅔ / ⅓\u2069)</text>
+        <!-- Ceiling & Floor -->
+        <line x1="28" y1="48" x2="612" y2="48" stroke="var(--text)" stroke-width="2.5"/>
+        <line x1="28" y1="226" x2="612" y2="226" stroke="var(--text)" stroke-width="2.5"/>
+        <!-- Fresh Air Supply Left -->
+        <rect x="38" y="62" width="130" height="36" rx="6" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
+        <text x="103" y="84" text-anchor="middle" font-size="11" font-weight="800" fill="var(--info)">Fresh Air (85%)</text>
+        <path d="M174 80 L250 80" stroke="var(--info)" stroke-width="2.5" stroke-dasharray="5,3"/>
+        <polygon points="256,80 245,74 245,86" fill="var(--info)"/>
+        <text x="103" y="114" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9.5" fill="var(--text-muted)">مأخذ \u2066FA ≥ 60cm\u2069 و\u2066≥ 9m\u2069 عن العوادم</text>
+        <!-- Car Silhouette -->
+        <rect x="215" y="184" width="120" height="32" rx="8" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="1.8"/>
+        <path d="M235 184 L252 162 L305 162 L320 184 Z" fill="var(--surface-2)" stroke="var(--text-muted)" stroke-width="1.8"/>
+        <circle cx="242" cy="218" r="8" fill="var(--text)"/>
+        <circle cx="308" cy="218" r="8" fill="var(--text)"/>
+        <text x="275" y="204" text-anchor="middle" font-size="10" font-weight="700" fill="var(--text-muted)">CO ≤ 50 ppm</text>
+        <!-- Vertical Exhaust Riser on Right -->
+        <rect x="520" y="54" width="38" height="156" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
+        <!-- High 2/3 Grille -->
+        <rect x="445" y="64" width="75" height="32" rx="4" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
+        <text x="482" y="84" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="800" fill="var(--danger)">⅔ علوي \u2066≥2.2m\u2069</text>
+        <!-- Low 1/3 Grille + Motorized Damper -->
+        <rect x="445" y="176" width="75" height="32" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="482" y="196" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="800" fill="var(--accent)">⅓ سفلي \u20660.30m\u2069</text>
+        <!-- Motorized Smoke Damper Badge -->
+        <rect x="415" y="132" width="102" height="30" rx="6" fill="var(--danger)" opacity="0.92"/>
+        <text x="466" y="145" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">Motorized Damper</text>
+        <text x="466" y="157" text-anchor="middle" font-size="8.8" fill="#ffffff">يقفل الـ ⅓ عند الحريق</text>
+        <!-- Bottom Bar -->
+        <text x="320" y="250" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="10.5" font-weight="700" fill="var(--primary)">غرف الكهرباء والطلمبات \u2066+12 Pa\u2069 · سلالم الهروب \u2066+35 Pa\u2069 · مراوح \u2066Fire-Rated 2hrs @ 300–400°C\u2069</text>
+      </svg>`;
+    }
+    // fan_types: 5 Fan Types Comparison
+    return `<svg viewBox="0 0 640 285" xmlns="http://www.w3.org/2000/svg" style="direction:ltr;width:100%;height:auto;display:block;font-family:system-ui,sans-serif;">
+      <rect x="4" y="4" width="632" height="277" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+      <text x="320" y="25" text-anchor="middle" font-size="13" font-weight="800" fill="var(--primary)">مقارنة أنواع المراوح (اتجاه الهواء والاستخدام في الموقع)</text>
+      <!-- 1. Centrifugal -->
+      <rect x="18" y="40" width="194" height="106" rx="10" fill="var(--surface-2)" stroke="var(--primary)" stroke-width="1.5"/>
+      <text x="115" y="58" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11.5" font-weight="800" fill="var(--primary)">\u20661. Centrifugal\u2069 (طرد مركزي)</text>
+      <circle cx="115" cy="92" r="20" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
+      <path d="M72 92 L95 92 M115 72 L115 58" stroke="var(--danger)" stroke-width="2"/>
+      <text x="115" y="126" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9.5" fill="var(--text)">خروج \u206690°\u2069 · ضغط \u2066ESP\u2069 عالي</text>
+      <text x="115" y="139" text-anchor="middle" font-size="9" fill="var(--text-muted)">دكتات طويلة / مطابخ / AHU</text>
+      <!-- 2. Axial -->
+      <rect x="223" y="40" width="194" height="106" rx="10" fill="var(--surface-2)" stroke="var(--info)" stroke-width="1.5"/>
+      <text x="320" y="58" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11.5" font-weight="800" fill="var(--info)">\u20662. Axial\u2069 (محورية)</text>
+      <rect x="290" y="74" width="60" height="36" rx="4" fill="var(--info-soft)" stroke="var(--info)" stroke-width="2"/>
+      <path d="M262 92 L378 92" stroke="var(--info)" stroke-width="2.2"/>
+      <polygon points="382,92 373,87 373,97" fill="var(--info)"/>
+      <text x="320" y="126" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9.5" fill="var(--text)">سريان مستقيم · \u2066CFM\u2069 عالي جداً</text>
+      <text x="320" y="139" text-anchor="middle" font-size="9" fill="var(--text-muted)">جراجات / سحب دخان / أنفاق</text>
+      <!-- 3. Inline Duct -->
+      <rect x="428" y="40" width="194" height="106" rx="10" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="1.5"/>
+      <text x="525" y="58" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11.5" font-weight="800" fill="var(--accent)">\u20663. Inline\u2069 (داخل الدكت)</text>
+      <rect x="485" y="76" width="80" height="32" rx="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+      <path d="M460 92 L590 92" stroke="var(--accent)" stroke-width="2"/>
+      <text x="525" y="126" text-anchor="middle" font-size="9.5" fill="var(--text)">مدمجة فوق السقف الساقط</text>
+      <text x="525" y="139" text-anchor="middle" font-size="9" fill="var(--text-muted)">حمامات / مخازن / مكاتب صغيرة</text>
+      <!-- 4. Roof Exhaust -->
+      <rect x="70" y="158" width="235" height="108" rx="10" fill="var(--surface-2)" stroke="var(--danger)" stroke-width="1.5"/>
+      <text x="187" y="176" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11.5" font-weight="800" fill="var(--danger)">\u20664. Roof Exhaust\u2069 (سطح — طرد لأعلى)</text>
+      <polygon points="150,214 224,214 208,190 166,190" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2"/>
+      <path d="M187 228 L187 182" stroke="var(--danger)" stroke-width="2.2"/>
+      <text x="187" y="242" text-anchor="middle" font-size="9.5" fill="var(--text)">توضع في نهاية الدكت على السطح</text>
+      <text x="187" y="256" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9" fill="var(--text-muted)">تحافظ على الدكت بضغط سالب (\u2066ASHRAE 62.1\u2069)</text>
+      <!-- 5. Jet Fan -->
+      <rect x="335" y="158" width="235" height="108" rx="10" fill="var(--surface-2)" stroke="var(--success)" stroke-width="1.5"/>
+      <text x="452" y="176" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="11.5" font-weight="800" fill="var(--success)">\u20665. Jet Fan\u2069 (نفاثة بدون دكتات)</text>
+      <rect x="408" y="192" width="88" height="24" rx="12" fill="var(--success-soft)" stroke="var(--success)" stroke-width="2"/>
+      <path d="M385 204 L520 204" stroke="var(--success)" stroke-width="2.2" stroke-dasharray="4,2"/>
+      <text x="452" y="242" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9.5" fill="var(--text)">دفع الهواء نحو رايزر السحب (\u2066Push-Pull\u2069)</text>
+      <text x="452" y="256" text-anchor="middle" direction="rtl" unicode-bidi="isolate" font-size="9" fill="var(--text-muted)">مسموحة لدور بدروم واحد فقط + دراسة \u2066CFD\u2069</text>
     </svg>`;
   }
   function getDuctSupportSvg(wMm, hMm, spacingM, rodMm) {
@@ -1332,7 +1688,7 @@
     if (state.lastVisited) {
       cont.innerHTML = `<div class="card" id="btnContinueCard" style="cursor:pointer;border-right:4px solid var(--primary);">
         <div style="font-size:11.5px;color:var(--text-muted);font-weight:700;">أكمل من حيث توقفت ↩</div>
-        <div style="font-size:14.5px;font-weight:800;margin-top:2px;">${esc(state.lastVisited.label)}</div>
+        <div style="font-size:14.5px;font-weight:800;margin-top:2px;">${formatBidiText(state.lastVisited.label)}</div>
       </div>`;
       document.getElementById('btnContinueCard').addEventListener('click', () => {
         const lv = state.lastVisited;
@@ -1345,7 +1701,7 @@
 
     const tips = getAllTips();
     const t = tips[tipIndex % tips.length];
-    document.getElementById('tipContent').innerHTML = `<span class="badge badge-accent" style="margin-bottom:6px;">${esc(t.code)}</span><p style="font-size:13.5px;">${esc(t.text)}</p>`;
+    document.getElementById('tipContent').innerHTML = `<span class="badge badge-accent" style="margin-bottom:6px;">${formatBidiText(t.code)}</span><p style="font-size:13.5px;">${formatBidiText(t.text)}</p>`;
     document.getElementById('btnOpenTipSource').onclick = () => { if (t.target.kind === 'kb') openKbDetail(t.target.id); else openExpDetail(t.target.id); };
 
     const drafts = state.experienceLogs.filter(e => e.isDraft).length;
@@ -1436,11 +1792,11 @@
 
     resWrap.innerHTML = `<div class="section-head"><span>نتائج البحث الشامل (${hits.length})</span></div>` +
       hits.map(h => {
-        if (h.kind === 'kb') return `<div class="item-card" data-sact="kb|${h.item.id}"><div class="item-meta"><span class="badge badge-primary">📚 موسوعة</span><span class="badge badge-muted">${esc(h.item.discipline)}</span></div><div class="item-title">${esc(h.item.title)}</div></div>`;
-        if (h.kind === 'exp') return `<div class="item-card" data-sact="exp|${h.item.id}"><div class="item-meta"><span class="badge badge-accent">🧠 من خبراتي</span><span class="badge badge-muted">${esc(h.item.tag)}</span></div><div class="item-title">${esc(h.item.title)}</div><div class="item-snippet">${esc(h.item.lesson || 'مسودة...')}</div></div>`;
-        if (h.kind === 'chk') return `<div class="item-card" data-sact="chk|${h.item.id}"><div class="item-meta"><span class="badge badge-success">✅ قائمة فحص</span><span class="badge badge-muted">${esc(h.item.folder)}</span></div><div class="item-title">${esc(h.item.title)}</div></div>`;
-        if (h.kind === 'test') return `<div class="item-card" data-sact="test|${h.item.id}"><div class="item-meta"><span class="badge badge-info">⏱️ اختبار تسليم</span><span class="badge badge-muted">${esc(h.item.folder)}</span></div><div class="item-title">${esc(h.item.title)}</div></div>`;
-        return `<div class="item-card" data-sact="calc|${h.item.id}"><div class="item-meta"><span class="badge badge-primary">🧮 حاسبة</span></div><div class="item-title">${esc(h.item.title)}</div></div>`;
+        if (h.kind === 'kb') return `<div class="item-card" data-sact="kb|${h.item.id}"><div class="item-meta"><span class="badge badge-primary">📚 موسوعة</span><span class="badge badge-muted">${esc(h.item.discipline)}</span></div><div class="item-title">${formatBidiText(h.item.title)}</div></div>`;
+        if (h.kind === 'exp') return `<div class="item-card" data-sact="exp|${h.item.id}"><div class="item-meta"><span class="badge badge-accent">🧠 من خبراتي</span><span class="badge badge-muted">${esc(h.item.tag)}</span></div><div class="item-title">${formatBidiText(h.item.title)}</div><div class="item-snippet">${formatBidiText(h.item.lesson || 'مسودة...')}</div></div>`;
+        if (h.kind === 'chk') return `<div class="item-card" data-sact="chk|${h.item.id}"><div class="item-meta"><span class="badge badge-success">✅ قائمة فحص</span><span class="badge badge-muted">${esc(h.item.folder)}</span></div><div class="item-title">${formatBidiText(h.item.title)}</div></div>`;
+        if (h.kind === 'test') return `<div class="item-card" data-sact="test|${h.item.id}"><div class="item-meta"><span class="badge badge-info">⏱️ اختبار تسليم</span><span class="badge badge-muted">${esc(h.item.folder)}</span></div><div class="item-title">${formatBidiText(h.item.title)}</div></div>`;
+        return `<div class="item-card" data-sact="calc|${h.item.id}"><div class="item-meta"><span class="badge badge-primary">🧮 حاسبة</span></div><div class="item-title">${formatBidiText(h.item.title)}</div></div>`;
       }).join('');
 
     resWrap.querySelectorAll('[data-sact]').forEach(el => el.addEventListener('click', () => {
@@ -1548,8 +1904,8 @@
             ${(linkedCount && !state.privacyMode) ? `<span class="badge badge-accent">💡 ${linkedCount} من خبرتك</span>` : ''}
             ${(k.sources && k.sources.length) ? `<span class="badge badge-info">🔗 ${k.sources.length}</span>` : ''}
           </div>
-          <div class="item-title">${esc(k.title)}</div>
-          <div class="item-snippet">${esc(k.quickPoints[0] ? k.quickPoints[0].label + ': ' + k.quickPoints[0].value : (k.details || '').slice(0, 90))}</div>
+          <div class="item-title">${formatBidiText(k.title)}</div>
+          <div class="item-snippet">${formatBidiText(k.quickPoints[0] ? k.quickPoints[0].label + ': ' + k.quickPoints[0].value : (k.details || '').slice(0, 90))}</div>
         </div>`;
       }).join('');
       box.querySelectorAll('[data-openkb]').forEach(el => el.addEventListener('click', () => openKbDetail(el.dataset.openkb)));
@@ -1591,20 +1947,20 @@
     const siteHtml = `${svgHtml}
       <div class="layer-box">
         <div style="font-size:12px;font-weight:800;color:var(--primary);margin-bottom:8px;">⚡ الأرقام والقياسات السريعة</div>
-        <ul class="kv-list">${k.quickPoints.map(p => `<li><span>${esc(p.label)}</span><span class="kv-val">${esc(p.value)}</span></li>`).join('') || '<li><span>لا توجد نقاط سريعة بعد</span></li>'}</ul>
+        <ul class="kv-list">${k.quickPoints.map(p => { const sv = renderSpecValueHtml(p.value); return `<li><span>${formatBidiText(p.label)}</span><span class="kv-val${sv.isPills ? ' kv-val-pills' : ''}">${sv.html}</span></li>`; }).join('') || '<li><span>لا توجد نقاط سريعة بعد</span></li>'}</ul>
       </div>
-      ${k.warnings && k.warnings.length ? `<div class="warn-box"><strong>⚠️ أخطاء شائعة وأسباب رفض:</strong>${k.warnings.map(w => `<div>• ${esc(w)}</div>`).join('')}</div>` : ''}`;
+      ${k.warnings && k.warnings.length ? `<div class="warn-box"><strong>⚠️ أخطاء شائعة وأسباب رفض:</strong>${k.warnings.map(w => `<div>• ${formatBidiText(w)}</div>`).join('')}</div>` : ''}`;
 
     const studyHtml = `
-      <div class="layer-box" style="white-space:pre-wrap;font-size:13.5px;">${esc(k.details || 'لا توجد تفاصيل إضافية بعد.')}</div>
+      <div class="layer-box" style="white-space:pre-wrap;font-size:13.5px;">${formatBidiText(k.details || 'لا توجد تفاصيل إضافية بعد.')}</div>
       ${k.photos && k.photos.length ? `<div class="photo-grid">${k.photos.map((src, i) => `<div class="photo-thumb"><img src="${src}" data-zoomimg="${i}" alt="صورة توضيحية"></div>`).join('')}</div>` : ''}`;
 
     const expLinkHtml = (linkedExps.length && !state.privacyMode) ? `
       <div class="exp-link-box">
         <div class="exp-link-head">💡 من واقع خبرتك (${linkedExps.length} موقف مرتبط)</div>
         ${linkedExps.map(e => `<div style="background:var(--surface);padding:8px 10px;border-radius:9px;margin-top:6px;cursor:pointer;" data-jumpexp="${e.id}">
-          <div style="font-size:12.5px;font-weight:800;">${esc(e.title)} <span class="badge badge-muted">${esc(e.tag)}</span></div>
-          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">${esc(e.lesson || 'اضغط لعرض التفاصيل')}</div>
+          <div style="font-size:12.5px;font-weight:800;">${formatBidiText(e.title)} <span class="badge badge-muted">${esc(e.tag)}</span></div>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">${formatBidiText(e.lesson || 'اضغط لعرض التفاصيل')}</div>
         </div>`).join('')}
       </div>` : '';
 
@@ -1780,9 +2136,9 @@
           ${hasPromoted ? '<span class="badge badge-success">✅ مُرقّى للـ Checklist</span>' : ''}
           ${(e.sources && e.sources.length) ? `<span class="badge badge-info">🔗 ${e.sources.length}</span>` : ''}
         </div>
-        <div class="item-title">${esc(e.title)}</div>
-        <div class="item-snippet">${esc(e.lesson || (e.journal || '').slice(0, 100))}</div>
-        ${kb ? `<div style="font-size:11.5px;color:var(--primary);margin-top:5px;font-weight:700;">🔗 مربوط بـ: ${esc(kb.title)}</div>` : ''}
+        <div class="item-title">${formatBidiText(e.title)}</div>
+        <div class="item-snippet">${formatBidiText(e.lesson || (e.journal || '').slice(0, 100))}</div>
+        ${kb ? `<div style="font-size:11.5px;color:var(--primary);margin-top:5px;font-weight:700;">🔗 مربوط بـ: ${formatBidiText(kb.title)}</div>` : ''}
       </div>`;
     }).join('');
     wrap.querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', () => openExpDetail(el.dataset.exp)));
@@ -1811,13 +2167,13 @@
       ${e.isDraft ? `<div style="margin:8px 0;"><button class="btn btn-primary btn-sm" id="btnCompleteDraft">✨ استكمال وترتيب المسودة الآن</button></div>` : ''}
       <div class="layer-box" style="border-right:3px solid var(--accent);">
         <div style="font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:4px;">💡 الدرس المستفاد (في سطر)</div>
-        <div style="font-size:14px;font-weight:700;">${esc(e.lesson || 'لم يُكتب درس مختصر بعد — يمكنك استخلاصه بزر النسخ الذكي للـ AI.')}</div>
+        <div style="font-size:14px;font-weight:700;">${formatBidiText(e.lesson || 'لم يُكتب درس مختصر بعد — يمكنك استخلاصه بزر النسخ الذكي للـ AI.')}</div>
       </div>
-      ${kb ? `<div style="margin-top:10px;"><button class="btn btn-soft btn-sm" id="btnOpenLinkedKb">🔗 فتح بطاقة الموسوعة: ${esc(kb.title)}</button></div>` : ''}
+      ${kb ? `<div style="margin-top:10px;"><button class="btn btn-soft btn-sm" id="btnOpenLinkedKb">🔗 فتح بطاقة الموسوعة: ${formatBidiText(kb.title)}</button></div>` : ''}
       ${renderSourcesChipsHtml(e.sources)}
       <div style="margin-top:12px;">
         <button class="btn btn-outline btn-sm" id="btnToggleJournal">📖 عرض القصة الكاملة / Journal ▾</button>
-        <div class="journal-collapse" id="journalBody" style="display:none;">${esc(e.journal || 'لا توجد تفاصيل إضافية.')}</div>
+        <div class="journal-collapse" id="journalBody" style="display:none;">${formatBidiText(e.journal || 'لا توجد تفاصيل إضافية.')}</div>
       </div>
       ${e.photos && e.photos.length ? `<div class="photo-grid">${e.photos.map((src, i) => `<div class="photo-thumb"><img src="${src}" data-ezoom="${i}" alt="صورة الموقف"></div>`).join('')}</div>` : ''}
       <div class="btn-row" style="margin-top:14px;">
@@ -1854,7 +2210,7 @@
 
   function openPromotePickerModal(exp) {
     openModal('⬆️ ترقية لبند استلام (بدون مسح الأصل)', `
-      <div class="layer-box" style="font-size:13px;margin-bottom:10px;">${esc(exp.lesson || exp.title)}</div>
+      <div class="layer-box" style="font-size:13px;margin-bottom:10px;">${formatBidiText(exp.lesson || exp.title)}</div>
       <div class="form-group"><label>اختر قائمة الاستلام المستهدفة</label>
         <select id="promoTargetChk" class="form-control">${state.checklists.map(c => `<option value="${c.id}">${esc(c.folder)} — ${esc(c.title)}</option>`).join('')}</select>
       </div>
@@ -2067,9 +2423,9 @@
       </span></div>` : '';
 
       root.innerHTML = `
-        <div class="breadcrumb"><button class="crumb-btn" id="btnQaBackFolder">← ${esc(chk.folder)}</button><span>${esc(chk.title)}</span></div>
+        <div class="breadcrumb"><button class="crumb-btn" id="btnQaBackFolder">← ${esc(chk.folder)}</button><span>${formatBidiText(chk.title)}</span></div>
         <div class="card">
-          <div class="card-title"><span>${esc(chk.title)} ${chk.enTag ? `<span class="badge badge-muted en-inline">${esc(chk.enTag)}</span>` : ''}</span><span class="badge badge-primary">${done} / ${chk.items.length} (${pct}%)</span></div>
+          <div class="card-title"><span>${formatBidiText(chk.title)} ${chk.enTag ? `<span class="badge badge-muted en-inline">${esc(chk.enTag)}</span>` : ''}</span><span class="badge badge-primary">${done} / ${chk.items.length} (${pct}%)</span></div>
           <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
           ${shopDecision}
           <div class="btn-row">
@@ -2085,7 +2441,7 @@
         ${chk.items.map((item, idx) => `
           <div class="chk-item">
             <div class="chk-row">
-              <div class="chk-text">${esc(item.text)}</div>
+              <div class="chk-text">${formatBidiText(item.text)}</div>
               <div class="chk-btns">
                 <button class="chk-state ${item.status === 'pass' ? 'pass' : ''}" data-setst="${item.id}|pass">${passLbl}</button>
                 <button class="chk-state ${item.status === 'fail' ? 'fail' : ''}" data-setst="${item.id}|fail">${failLbl}</button>
@@ -2210,7 +2566,7 @@
         const durLabel = isFire ? 'ساعتان (120 دقيقة)' : '2–4 ساعات (أو 24 ساعة استشاري)';
         bodyHtml = `<div class="card">
           <div class="card-title"><span>معايير الاختبار <span class="en-inline">${stdTag}</span></span></div>
-          <ul class="kv-list"><li><span>ضغط الاختبار المطلوب</span><span class="kv-val ltr">${reqLabel}</span></li><li><span>المدة المطلوبة</span><span class="kv-val">${durLabel}</span></li><li><span>معيار القبول</span><span class="kv-val">صفر هبوط / صفر تسريب (قبل العزل/الطلاء)</span></li></ul>
+          <ul class="kv-list"><li><span>ضغط الاختبار المطلوب</span><span class="kv-val ltr">${reqLabel}</span></li><li><span>المدة المطلوبة</span><span class="kv-val">${formatBidiText(durLabel)}</span></li><li><span>معيار القبول</span><span class="kv-val">${formatBidiText('صفر هبوط / صفر تسريب (قبل العزل/الطلاء)')}</span></li></ul>
           <div class="grid-2" style="margin-top:10px;">
             <div class="form-group"><label>ضغط البداية (${unit})</label><input type="number" step="0.1" id="testStartP" class="form-control ltr" value="${defP}"></div>
             <div class="form-group"><label>قراءة النهاية (${unit} — اختياري)</label><input type="number" step="0.1" id="testEndP" class="form-control ltr" placeholder="مثال: ${defP}"></div>
@@ -2235,12 +2591,12 @@
           <div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button><button class="btn btn-primary btn-sm" id="btnPrintTestPdf">📄 محضر اختبار PDF</button>${t.linkedKbId ? `<button class="btn btn-accent btn-sm" id="btnTestOpenKb">📖 شرح الكود</button>` : ''}</div>
         </div>`;
       } else {
-        bodyHtml = `<div class="card"><div class="card-title"><span>معايير وخطوات الاختبار</span></div><div class="layer-box" style="white-space:pre-wrap;font-size:13.5px;">${esc(t.criteria || t.summary)}</div><div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button><button class="btn btn-primary btn-sm" id="btnPrintTestPdf">📄 محضر اختبار PDF</button></div></div>`;
+        bodyHtml = `<div class="card"><div class="card-title"><span>معايير وخطوات الاختبار</span></div><div class="layer-box" style="white-space:pre-wrap;font-size:13.5px;">${formatBidiText(t.criteria || t.summary)}</div><div class="btn-row"><button class="btn btn-soft btn-sm" id="btnSaveTestProj">💾 حفظ في مشروع</button><button class="btn btn-outline btn-sm" id="btnCopyTestWa">📋 نسخ للواتساب</button><button class="btn btn-primary btn-sm" id="btnPrintTestPdf">📄 محضر اختبار PDF</button></div></div>`;
       }
 
       root.innerHTML = `
         <div class="breadcrumb" style="justify-content:space-between;">
-          <div style="display:flex;align-items:center;gap:6px;"><button class="crumb-btn" id="btnQaBackFolderT">← ${esc(t.folder)}</button><span>${esc(t.title)}</span></div>
+          <div style="display:flex;align-items:center;gap:6px;"><button class="crumb-btn" id="btnQaBackFolderT">← ${esc(t.folder)}</button><span>${formatBidiText(t.title)}</span></div>
           <div style="display:flex;gap:4px;"><button class="btn btn-outline btn-sm" id="btnEditTestMeta">✏️</button><button class="btn btn-danger btn-sm" id="btnDelTestFull">🗑️</button></div>
         </div>
         <div class="card" style="padding:10px 12px;">
@@ -2310,13 +2666,13 @@
             const bg = isRise ? 'var(--accent-soft)' : (ok ? 'var(--success-soft)' : 'var(--danger-soft)');
             const fg = isRise ? 'var(--accent)' : (ok ? 'var(--success)' : 'var(--danger)');
             const msg = isRise
-              ? `ارتفاع ضغط (+${Math.abs(drop)} bar) — غالباً تمدد حراري من الشمس/الحرارة؛ تأكد من العداد`
-              : (ok ? '✅ ناجح للاختبار الرئيسي (≤ 0.2 bar)' : (prelimOk ? '⚠️ مقبول للتمهيدي (≤ 0.6 bar) فقط' : '❌ راسب — افحص اللحامات'));
+              ? formatBidiText(`ارتفاع ضغط (+${Math.abs(drop)} bar) — غالباً تمدد حراري من الشمس/الحرارة؛ تأكد من العداد`)
+              : (ok ? formatBidiText('✅ ناجح للاختبار الرئيسي (≤ 0.2 bar)') : (prelimOk ? formatBidiText('⚠️ مقبول للتمهيدي (≤ 0.6 bar) فقط') : '❌ راسب — افحص اللحامات'));
             resHtml = `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:${bg};color:${fg};font-weight:700;font-size:13px;">${isRise ? '⚠️ ' : `الهبوط: <span class="ltr">${drop} bar</span> — `}${msg}</div>`;
           }
           document.getElementById('pprEvalBox').innerHTML = w <= 0 ? 'أدخل ضغط التشغيل' : `
-            <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:800;"><span>ضغط الاختبار المطلوب (1.5×):</span><span class="ltr" style="color:var(--primary);">${req} bar</span></div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">التمهيدي: 30 د (تعويض عند 10 و20 د) ثم 30 د ≤ 0.6 bar | الرئيسي: 120 د ≤ 0.2 bar</div>${resHtml}`;
+            <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:800;"><span>ضغط الاختبار المطلوب (<bdi dir="ltr" class="bidi-ltr">1.5×</bdi>):</span><span class="ltr" style="color:var(--primary);">${req} bar</span></div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${formatBidiText('التمهيدي: 30 د (تعويض عند 10 و20 د) ثم 30 د ≤ 0.6 bar | الرئيسي: 120 د ≤ 0.2 bar')}</div>${resHtml}`;
         };
         document.getElementById('pprWorkBar').addEventListener('input', evalPpr);
         document.getElementById('pprEndBar').addEventListener('input', evalPpr);
@@ -2333,9 +2689,9 @@
           const box = document.getElementById('testHydroVerdict');
           if (eRaw === '' || isNaN(s) || isNaN(eV)) { box.innerHTML = ''; return; }
           const drop = +(s - eV).toFixed(2);
-          if (drop < 0) box.innerHTML = `<div class="warn-box" style="margin-top:8px;">⚠️ ارتفاع ضغط (+${Math.abs(drop)} ${unit}) — يُرجح تمدد حراري، يُراجع العداد.</div>`;
-          else if (drop === 0) box.innerHTML = `<div class="layer-box" style="margin-top:8px;border-color:var(--success);color:var(--success);font-weight:800;font-size:13px;">✅ ناجح — صفر هبوط / صفر تسريب (${eV} ${unit})</div>`;
-          else box.innerHTML = `<div class="warn-box" style="margin-top:8px;border-color:var(--danger);color:var(--danger);">❌ راسب — هبوط مقاس ${drop} ${unit}، يلزم فحص الوصلات واللحامات وإعادة الاختبار.</div>`;
+          if (drop < 0) box.innerHTML = `<div class="warn-box" style="margin-top:8px;">${formatBidiText(`⚠️ ارتفاع ضغط (+${Math.abs(drop)} ${unit}) — يُرجح تمدد حراري، يُراجع العداد.`)}</div>`;
+          else if (drop === 0) box.innerHTML = `<div class="layer-box" style="margin-top:8px;border-color:var(--success);color:var(--success);font-weight:800;font-size:13px;">${formatBidiText(`✅ ناجح — صفر هبوط / صفر تسريب (${eV} ${unit})`)}</div>`;
+          else box.innerHTML = `<div class="warn-box" style="margin-top:8px;border-color:var(--danger);color:var(--danger);">${formatBidiText(`❌ راسب — هبوط مقاس ${drop} ${unit}، يلزم فحص الوصلات واللحامات وإعادة الاختبار.`)}</div>`;
         };
         document.getElementById('testStartP').addEventListener('input', evalHydro);
         document.getElementById('testEndP').addEventListener('input', evalHydro);
@@ -2451,12 +2807,12 @@
         if (qaFolderSub === 'checklists') {
           const chks = q ? allChks.filter(c => (c.title + ' ' + (c.enTag || '')).toLowerCase().includes(q)) : allChks;
           box.innerHTML = !chks.length ? '<div class="card empty-state">لا توجد قوائم مطابقة هنا. اضغط "+ قائمة جديدة".</div>'
-            : chks.map(c => `<div class="item-card" data-openchk="${c.id}"><div class="item-meta"><span class="badge badge-success">✅ ${c.items.length} بند</span>${c.enTag ? `<span class="badge badge-muted en-inline">${esc(c.enTag)}</span>` : ''}</div><div class="item-title">${esc(c.title)}</div><div class="item-snippet">اضغط لفتح القائمة وتوثيق الاستلام</div></div>`).join('');
+            : chks.map(c => `<div class="item-card" data-openchk="${c.id}"><div class="item-meta"><span class="badge badge-success">✅ ${c.items.length} بند</span>${c.enTag ? `<span class="badge badge-muted en-inline">${esc(c.enTag)}</span>` : ''}</div><div class="item-title">${formatBidiText(c.title)}</div><div class="item-snippet">اضغط لفتح القائمة وتوثيق الاستلام</div></div>`).join('');
           box.querySelectorAll('[data-openchk]').forEach(el => el.addEventListener('click', () => openQaChecklist(el.dataset.openchk)));
         } else {
           const tsts = q ? allTsts.filter(t => (t.title + ' ' + (t.enTag || '') + ' ' + t.summary).toLowerCase().includes(q)) : allTsts;
           box.innerHTML = !tsts.length ? '<div class="card empty-state">لا توجد اختبارات مطابقة هنا. اضغط "+ اختبار جديد".</div>'
-            : tsts.map(t => `<div class="item-card" data-opentest="${t.id}"><div class="item-meta">${t.hasTimer ? '<span class="badge badge-info">⏱️ مؤقت مدمج</span>' : ''}${t.enTag ? `<span class="badge badge-muted en-inline">${esc(t.enTag)}</span>` : ''}</div><div class="item-title">${esc(t.title)}</div><div class="item-snippet">${esc(t.summary)}</div></div>`).join('');
+            : tsts.map(t => `<div class="item-card" data-opentest="${t.id}"><div class="item-meta">${t.hasTimer ? '<span class="badge badge-info">⏱️ مؤقت مدمج</span>' : ''}${t.enTag ? `<span class="badge badge-muted en-inline">${esc(t.enTag)}</span>` : ''}</div><div class="item-title">${formatBidiText(t.title)}</div><div class="item-snippet">${formatBidiText(t.summary)}</div></div>`).join('');
           box.querySelectorAll('[data-opentest]').forEach(el => el.addEventListener('click', () => openQaTest(el.dataset.opentest)));
         }
       }
@@ -2540,11 +2896,11 @@
       const p = state.projects.find(x => x.id === openProjectId);
       if (!p) { openProjectId = null; renderProjects(); return; }
       listWrap.style.display = 'none'; detWrap.style.display = 'block';
-      const renderRow = (arrName, item, idx) => `<li><div style="flex:1;"><div>${esc(item.text)}</div><div style="font-size:11px;color:var(--text-muted);margin-top:2px;" class="ltr">${esc(item.date)}</div></div><div style="display:flex;gap:4px;flex-shrink:0;">${arrName === 'notes' ? `<button class="chk-state" data-pedit="${idx}" title="تعديل">✏️</button>` : ''}<button class="chk-state" data-pcopy="${arrName}|${idx}" title="نسخ">📋</button><button class="chk-state" data-pdel="${arrName}|${idx}" title="حذف">🗑️</button></div></li>`;
+      const renderRow = (arrName, item, idx) => `<li><div style="flex:1;"><div>${formatBidiText(item.text)}</div><div style="font-size:11px;color:var(--text-muted);margin-top:2px;" class="ltr">${esc(item.date)}</div></div><div style="display:flex;gap:4px;flex-shrink:0;">${arrName === 'notes' ? `<button class="chk-state" data-pedit="${idx}" title="تعديل">✏️</button>` : ''}<button class="chk-state" data-pcopy="${arrName}|${idx}" title="نسخ">📋</button><button class="chk-state" data-pdel="${arrName}|${idx}" title="حذف">🗑️</button></div></li>`;
 
       detWrap.innerHTML = `
         <button class="btn btn-outline btn-sm" id="btnBackProj" style="margin-bottom:10px;">← كل المشاريع</button>
-        <div class="card"><div class="card-title"><span>📁 ${esc(p.name)}</span><div style="display:flex;gap:6px;"><button class="btn btn-outline btn-sm" id="btnEditProjName" title="تعديل اسم المشروع">✏️</button><button class="btn btn-primary btn-sm" id="btnPrintProjPdf">🖨️ PDF</button><button class="btn btn-danger btn-sm" id="btnDelProj">حذف</button></div></div><div style="font-size:12px;color:var(--text-muted);">تاريخ الإنشاء: <span class="ltr">${esc(p.createdAt)}</span></div></div>
+        <div class="card"><div class="card-title"><span>📁 ${formatBidiText(p.name)}</span><div style="display:flex;gap:6px;"><button class="btn btn-outline btn-sm" id="btnEditProjName" title="تعديل اسم المشروع">✏️</button><button class="btn btn-primary btn-sm" id="btnPrintProjPdf">🖨️ PDF</button><button class="btn btn-danger btn-sm" id="btnDelProj">حذف</button></div></div><div style="font-size:12px;color:var(--text-muted);">تاريخ الإنشاء: <span class="ltr">${esc(p.createdAt)}</span></div></div>
         <div class="card"><div class="card-title"><span>📐 نتائج الحاسبات المحفوظة (${p.savedCalcs.length})</span></div>${p.savedCalcs.length ? `<ul class="kv-list">${p.savedCalcs.map((c, i) => renderRow('savedCalcs', c, i)).join('')}</ul>` : '<div style="font-size:12.5px;color:var(--text-muted);">احفظ أي نتيجة من الحاسبات لتظهر هنا.</div>'}</div>
         <div class="card"><div class="card-title"><span>✅ جلسات الفحص والاختبارات (${p.savedTests.length})</span></div>${p.savedTests.length ? `<ul class="kv-list">${p.savedTests.map((t, i) => renderRow('savedTests', t, i)).join('')}</ul>` : '<div style="font-size:12.5px;color:var(--text-muted);">احفظ أي جلسة استلام أو اختبار لتظهر هنا.</div>'}</div>
         <div class="card"><div class="card-title"><span>📝 قرارات استشاري وملاحظات المشروع (${p.notes.length})</span></div><div style="display:flex;gap:6px;margin-bottom:10px;"><input type="text" id="newProjNote" class="form-control" placeholder="سجّل قرار استشاري أو ملاحظة خاصة بالمشروع..."><button class="btn btn-primary btn-sm" id="btnAddProjNote">إضافة</button></div>${p.notes.length ? `<ul class="kv-list">${p.notes.map((n, i) => renderRow('notes', n, i)).join('')}</ul>` : ''}</div>`;
@@ -2593,7 +2949,7 @@
 
     detWrap.style.display = 'none'; listWrap.style.display = 'block';
     if (!state.projects.length) { listWrap.innerHTML = `<div class="card empty-state">لا توجد مشاريع بعد. اضغط "+ مشروع جديد".</div>`; return; }
-    listWrap.innerHTML = state.projects.map(p => `<div class="item-card" data-openproj="${p.id}"><div class="item-title">📁 ${esc(p.name)}</div><div class="item-meta" style="margin-top:6px;margin-bottom:0;"><span class="badge badge-primary">${p.savedCalcs.length} حاسبة</span><span class="badge badge-success">${p.savedTests.length} فحص/اختبار</span><span class="badge badge-muted">${p.notes.length} ملاحظة</span></div></div>`).join('');
+    listWrap.innerHTML = state.projects.map(p => `<div class="item-card" data-openproj="${p.id}"><div class="item-title">📁 ${formatBidiText(p.name)}</div><div class="item-meta" style="margin-top:6px;margin-bottom:0;"><span class="badge badge-primary">${p.savedCalcs.length} حاسبة</span><span class="badge badge-success">${p.savedTests.length} فحص/اختبار</span><span class="badge badge-muted">${p.notes.length} ملاحظة</span></div></div>`).join('');
     listWrap.querySelectorAll('[data-openproj]').forEach(el => el.addEventListener('click', () => { openProjectId = el.dataset.openproj; renderProjects(); }));
   }
 
@@ -2614,7 +2970,7 @@
     const optsHtml = state.projects.map(p => `<option value="${p.id}"${p.id === defaultProjId ? ' selected' : ''}>${esc(p.name)}</option>`).join('') + '<option value="__NEW__">➕ إنشاء مشروع جديد...</option>';
 
     openModal(title, `
-      <div class="layer-box" style="font-size:13px;margin-bottom:12px;">${esc(text)}</div>
+      <div class="layer-box" style="font-size:13px;margin-bottom:12px;">${formatBidiText(text)}</div>
       <div class="form-group">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <label style="margin:0;">اختر المشروع</label>
@@ -2759,6 +3115,9 @@
   MEP.getState = () => state;
   MEP.saveState = saveState;
   MEP.esc = esc;
+  MEP.formatBidiText = formatBidiText;
+  MEP.renderSpecValueHtml = renderSpecValueHtml;
+  MEP.formatBidiHtml = formatBidiHtml;
   MEP.showToast = showToast;
   MEP.copyText = copyText;
   MEP.openModal = openModal;

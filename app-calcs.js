@@ -3,8 +3,12 @@
   const {
     saveState, esc, showToast, copyText, openPickProjectModal,
     openKbDetail, openLightboxHtml, buildDuctMtoXlsxBytes, shareOrDownloadFile,
-    getDuctSupportSvg, getRoundDuctSvg
+    getDuctSupportSvg, getRoundDuctSvg, formatBidiText, formatBidiHtml
   } = MEP;
+  const setBidiHtml = (el, html) => {
+    if (!el) return;
+    el.innerHTML = formatBidiHtml ? formatBidiHtml(html) : html;
+  };
   /* ==================== CALCULATORS ==================== */
   const CALC_LIST = [
     { id: 'units', name: '🔄 محول الوحدات', cat: 'general' },
@@ -458,7 +462,7 @@
       }).join('');
 
       lastDuctSummary = bestSummary || `فلكسبل ${Math.round(cfm)} CFM — يلزم تقسيم التدفق على أكثر من وصلة فلكسبل`;
-      outWrap.innerHTML = `
+      setBidiHtml(outWrap, `
         <div class="layer-box" style="margin-top:8px;">
           <div style="font-size:12.5px;font-weight:800;color:var(--primary);margin-bottom:4px;">جدول مقارنة أقطار الـ Flexible Duct (ASHRAE Darcy–Weisbach · PDCF ×${pdcf.toFixed(2)})</div>
           <table class="flex-tbl">
@@ -466,7 +470,7 @@
             <tbody>${rowsHtml}</tbody>
           </table>
           <div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">📌 SMACNA: يُركّب مشدوداً 100% بطول قصير (يفضل ≤ 1.5–2م)، تحميلة بحزام عريض (≥ 38mm) كل ≤ 1.5م، وترخيم ≤ 0.5"/ft.</div>
-        </div>`;
+        </div>`);
       svgWrap.style.display = 'none'; lastDuctSvg = '';
       return;
     }
@@ -502,7 +506,7 @@
       const leakNoteR = pClass >= 3 ? `<div class="warn-box" style="margin-top:8px;"><strong>🧪 اختبار التسريب إلزامي (SMACNA):</strong> عند فئة ضغط <span class="ltr">${pClass}" w.g.</span> يلزم إجراء اختبار تسريب قبل العزل.</div>` : '';
 
       lastDuctSummary = `دكت دائري ${Math.round(cfm)} CFM: ${mainLabel}${isOver ? ' (تجريبي)' : ''} | V=${Math.round(actV_fpm)} FPM (${actV_ms.toFixed(2)} m/s) | ΔP=${actDp_inwc.toFixed(3)} in.WC/100ft | ${gauge} | كوع ${rSpec.miter}`;
-      outWrap.innerHTML = `
+      setBidiHtml(outWrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:${isOver ? 'var(--accent)' : 'var(--primary)'};font-weight:800;">${isOver ? `🔧 مقاس تجريبي (المقترح الأصلي: ${recLabel})` : 'المقاس القياسي الدائري — اطلب هذا'}</div>
           <div class="calc-main-val ltr">${mainLabel}</div>
@@ -521,10 +525,10 @@
             <div class="calc-mini"><span>فقد الضغط الفعلي (Actual ΔP)</span><strong class="ltr">${actDp_inwc.toFixed(3)} in.WC · ${actDp_pam.toFixed(2)} Pa/m</strong></div>
             <div class="calc-mini"><span>SMACNA Table 3-2 (${pClass}" w.g.)</span><strong class="ltr">${gauge}</strong></div>
             <div class="calc-mini"><span>الكوع المجمع (Table 3-1)</span><strong class="ltr">${rSpec.miter}</strong></div>
-            <div class="calc-mini"><span>التحاميل (U-Bolt + تيش)</span><strong class="ltr">مسافة ≤ ${spacingM}m</strong></div>
+            <div class="calc-mini"><span>التحاميل (U-Bolt + تيش)</span><strong>مسافة ≤ ${spacingM}m</strong></div>
             <div class="calc-mini"><span>مناسب صوتياً لـ (Carrier)</span><strong>${carrierNoiseLabel(actV_fpm)}</strong></div>
           </div>
-        </div>`;
+        </div>`);
       document.getElementById('btnDuctDiaMinus').addEventListener('click', () => { ductOverrideDia = Math.max(minD, curDiaUnit - step); calcDuct(); });
       document.getElementById('btnDuctDiaPlus').addEventListener('click', () => { ductOverrideDia = curDiaUnit + step; calcDuct(); });
       if (isOver) document.getElementById('btnDuctDiaReset').addEventListener('click', () => { ductOverrideDia = null; calcDuct(); });
@@ -590,7 +594,7 @@
 
     lastDuctSummary = `دكت ${Math.round(cfm)} CFM: ${mainLabel}${isOverW ? ' (تجريبي)' : ''} | P/2=${halfPerimIn}" (${halfPerim}mm) | V=${Math.round(actV_fpm)} FPM | ΔP=${actDp_inwc.toFixed(3)} in.WC/100ft | ${gauge}${rectSpec.reinforced ? ' + تدعيم' : ''} (${pClass}" w.g.) | تحاميل SMACNA: ${hangers.smacna.rod} · ${hangers.smacna.angle} · ≤${hangers.smacna.sp}m`;
 
-    outWrap.innerHTML = `
+    setBidiHtml(outWrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:${isOverW ? 'var(--accent)' : 'var(--primary)'};font-weight:800;">${isOverW ? `🔧 مقاس تجريبي (المقترح الأصلي: ${recLabel})` : 'المقاس القياسي — اطلب هذا'}</div>
         <div class="calc-main-val ltr">${mainLabel}</div>
@@ -610,13 +614,13 @@
           <div class="calc-mini"><span>فقد الضغط الفعلي (Actual ΔP)</span><strong class="ltr">${actDp_inwc.toFixed(3)} in.WC · ${actDp_pam.toFixed(2)} Pa/m</strong></div>
           <div class="calc-mini"><span>نصف المحيط (P/2 = W+H)</span><strong class="ltr">${halfPerimIn}" · ${halfPerim} mm</strong></div>
           <div class="calc-mini"><span>المكافئ الدائري (Huebscher)</span><strong class="ltr">Ø ${eqHuebIn.toFixed(1)}" (${Math.round(eqHuebIn*25.4)} mm)</strong></div>
-          <div class="calc-mini"><span>تخانة الصاج (${pClass}" w.g.)</span><strong class="ltr">${gauge}${rectSpec.reinforced ? ' + تدعيم' : ''}</strong></div>
-          <div class="calc-mini"><span>الوصلة + Guide Vanes</span><strong class="ltr">${jointType} · ${vanesLbl}</strong></div>
-          <div class="calc-mini"><span>تحاميل SMACNA (زاوية L + تيش مجلفن)</span><strong class="ltr">${hangers.smacna.rod} · ${hangers.smacna.angle} · ≤${hangers.smacna.sp}m (حمل ${hangers.smacna.load})</strong></div>
-          <div class="calc-mini"><span>مرجع تحاميل الكود المصري</span><strong class="ltr">${hangers.egypt}</strong></div>
+          <div class="calc-mini"><span>تخانة الصاج (${pClass}" w.g.)</span><strong>${gauge}${rectSpec.reinforced ? ' + تدعيم' : ''}</strong></div>
+          <div class="calc-mini"><span>الوصلة + Guide Vanes</span><strong>${jointType} · ${vanesLbl}</strong></div>
+          <div class="calc-mini"><span>تحاميل SMACNA (زاوية L + تيش مجلفن)</span><strong>${hangers.smacna.rod} · ${hangers.smacna.angle} · ≤${hangers.smacna.sp}m (حمل ${hangers.smacna.load})</strong></div>
+          <div class="calc-mini"><span>مرجع تحاميل الكود المصري</span><strong>${hangers.egypt}</strong></div>
           <div class="calc-mini" style="grid-column:1/-1;"><span>مناسب صوتياً لـ (Carrier)</span><strong>${carrierNoiseLabel(actV_fpm)} · ⚠️ ممنوع تعليق أي أحمال خارجية على تياش الدكت</strong></div>
         </div>
-      </div>`;
+      </div>`);
     document.getElementById('btnDuctWMinus').addEventListener('click', () => { ductOverrideW = Math.max(minW, curWUnit - stepW); calcDuct(); });
     document.getElementById('btnDuctWPlus').addEventListener('click', () => { ductOverrideW = curWUnit + stepW; calcDuct(); });
     if (isOverW) document.getElementById('btnDuctWReset').addEventListener('click', () => { ductOverrideW = null; calcDuct(); });
@@ -644,7 +648,7 @@
     const btu = Math.round(tr * 12000);
     const hp = +(btu / 8000).toFixed(2);
     lastLoadSummary = `حمل حراري (${area} م²): ${tr} TR (${hp} HP @ 8000 BTU/h · ${kw} kW · ${btu.toLocaleString()} BTU/h)`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">الحمل التقديري</div>
         <div class="calc-main-val ltr">${tr} TR · ${hp} HP</div>
@@ -654,7 +658,7 @@
           <div class="calc-mini"><span>بالكيلووات</span><strong class="ltr">${kw} kW</strong></div>
           <div class="calc-mini"><span>المعامل</span><strong class="ltr">${factor} m²/TR</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
 
   /* ---- Calc 4: Chilled Water Pipe Sizer (ASME B36.10M Sch 40) ---- */
@@ -747,7 +751,7 @@
     const vWarn = picked.vFts > (picked.p.dn <= 50 ? 5.0 : 10.0);
     lastChwSummary = `ماسورة CHW (${gpm.toFixed(1)} GPM / ${ls.toFixed(2)} L/s): ${picked.p.nps} (DN${picked.p.dn} Sch40) | V=${picked.vFts.toFixed(2)} ft/s (${picked.vMs.toFixed(2)} m/s) | ΔP=${picked.hlFt100.toFixed(2)} ft/100ft (${Math.round(picked.hlPam)} Pa/m)`;
 
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">${sizeChoice === 'auto' ? 'المقاس المقترح (ASHRAE · Sch 40)' : 'نتيجة المقاس المختار (Sch 40)'}</div>
         <div class="calc-main-val ltr">${picked.p.nps} · DN ${picked.p.dn}</div>
@@ -757,10 +761,10 @@
           <div class="calc-mini"><span>السرعة الفعلية (V)</span><strong class="ltr">${picked.vFts.toFixed(2)} ft/s · ${picked.vMs.toFixed(2)} m/s</strong></div>
           <div class="calc-mini"><span>فقد الضغط (Head Loss)</span><strong class="ltr">${picked.hlFt100.toFixed(2)} ft/100ft · ${Math.round(picked.hlPam)} Pa/m</strong></div>
           <div class="calc-mini"><span>أبعاد Sch 40 (ID / t)</span><strong class="ltr">ID ${(picked.p.idIn*25.4).toFixed(1)}mm · t ${picked.p.tMm}mm</strong></div>
-          <div class="calc-mini"><span>سمك العزل (ASHRAE / سوق مصر)</span><strong class="ltr">${picked.p.dn < 40 ? '13mm' : '25mm'} (كود) · ${picked.p.dn <= 50 ? '25mm' : '40–50mm'} (مصر)</strong></div>
+          <div class="calc-mini"><span>سمك العزل (ASHRAE / سوق مصر)</span><strong>${picked.p.dn < 40 ? '13mm' : '25mm'} (كود) · ${picked.p.dn <= 50 ? '25mm' : '40–50mm'} (مصر)</strong></div>
           <div class="calc-mini"><span>صرف التكاثف (${((chwMode === 'tr' ? val : (gpm * dt) / 24)).toFixed(1)} TR)</span><strong class="ltr">${((t)=>t<=20?'¾" (20mm)':t<=40?'1" (25mm)':t<=90?'1¼" (32mm)':t<=125?'1½" (40mm)':'2" (50mm)')(chwMode === 'tr' ? val : (gpm * dt) / 24)}</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['chwVal', 'chwDt'].forEach(id => {
     const fn = () => {
@@ -885,7 +889,7 @@
       const dimStyle = fu === 0 ? 'opacity:0.45;' : '';
       const fvTag = (flush === 'valve' && f.vPub !== undefined) ? ' · صمام دفق' : '';
       return `<div class="fix-row" style="${dimStyle}">
-        <div><strong>${f.label}</strong><div style="font-size:10.5px;color:var(--text-muted);" class="ltr">${fu} WSFU${waterBranch === 'cold' ? ' (بارد)' : (waterBranch === 'hot' ? ' (ساخن)' : '')}${fvTag}</div></div>
+        <div><strong>${formatBidiText ? formatBidiText(f.label) : f.label}</strong><div style="font-size:10.5px;color:var(--text-muted);">${formatBidiText ? formatBidiText(`${fu} WSFU${waterBranch === 'cold' ? ' (بارد)' : (waterBranch === 'hot' ? ' (ساخن)' : '')}${fvTag}`) : `${fu} WSFU`}</div></div>
         <div class="fix-ctrl">
           <button class="fix-btn" data-fchg="${f.id}|-1">−</button>
           <input type="number" class="fix-num-inp ltr" data-finp="${f.id}" value="${fixCounts[f.id] || 0}" min="0" max="999">
@@ -1005,7 +1009,7 @@
     const headerTitle = isAudit ? `مقاس يدوي — ${branchTxt} (${pipe.matName}) · الموصى به DN ${rec.dn}` : `المقاس المطلوب — ${branchTxt} (${pipe.matName})`;
     lastWaterSummary = `ماسورة ${branchTxt}${isAudit ? ' [مقاس يدوي]' : ''} (${wsfu.toFixed(1)} WSFU · ${pipe.matName}): DN ${pipe.dn} mm (Di=${pipe.di}mm) | Q=${gpm.toFixed(2)} GPM (${ls.toFixed(2)} L/s) | V=${pipe.actV.toFixed(2)} m/s ${vSt.icon} | ΔP=${pipe.hfPer100m.toFixed(2)} m/100m ${hfSt.icon}`;
 
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result" style="${overall !== 'ok' ? `border-color:${ovSt.border};background:${ovSt.bg};` : ''}">
         <div style="font-size:12px;color:${ovSt.color};font-weight:800;">${ovSt.icon} ${headerTitle}</div>
         <div class="calc-main-val ltr" style="${overall !== 'ok' ? `color:${ovSt.color};` : ''}">DN ${pipe.dn} mm <span style="font-size:14px;font-weight:700;">(Di ${pipe.di} mm)</span></div>
@@ -1018,7 +1022,7 @@
           <div class="calc-mini" style="border-color:${hfSt.border};"><span>فقد الاحتكاك (≤ 4 m/100m)</span><strong class="ltr" style="color:${hfSt.color};">${pipe.hfPer100m.toFixed(2)} m/100m ${hfSt.icon}</strong></div>
         </div>
         ${overrideBarHtml}
-      </div>`;
+      </div>`);
 
     const prevBtn = document.getElementById('btnWaterPrev');
     const nextBtn = document.getElementById('btnWaterNext');
@@ -1138,7 +1142,7 @@
     const bpDisc = document.getElementById('bpDisclaimer'); if (bpDisc) bpDisc.textContent = `معاملات الحساب: أمان تدفق ${Math.round((sfFlow-1)*100)}% · أمان Head ${Math.round((sfHead-1)*100)}% · Fittings ${Math.round((fitMult-1)*100)}% · فحص PRV عند 5.5 bar (IPC 604.8).`;
     const pvQEl = document.getElementById('pvQ'); if (pvQEl && !pvQEl.dataset.manual) pvQEl.value = Math.round(designLs * 60); calcPressureVessel();
     lastBoosterSummary = `طلمبة رفع Booster: Q=${designM3h.toFixed(2)} m³/h (${designLs.toFixed(2)} L/s) @ H=${designHeadM.toFixed(1)} m (${designHeadBar.toFixed(2)} bar) | خط طرد DN ${mainPipe.dn}mm | موتور ${motorKw.toFixed(2)} kW (${motorHp.toFixed(2)} HP) | ${needsPrv ? 'مطلوب PRV' : 'لا يحتاج PRV'}`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">نقطة التشغيل (Duty Point — شامل الأمان)</div>
         <div class="calc-main-val ltr">${designM3h.toFixed(2)} m³/h @ ${designHeadM.toFixed(1)} m</div>
@@ -1151,7 +1155,7 @@
           <div class="calc-mini"><span>قطر خط الطرد (${mainPipe.matName})</span><strong class="ltr">DN ${mainPipe.dn} mm (V=${mainPipe.actV.toFixed(2)} m/s)</strong></div>
           <div class="calc-mini"><span>قدرة الموتور (+20% أمان)</span><strong class="ltr">${motorKw.toFixed(2)} kW (${motorHp.toFixed(2)} HP)</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['bpWsfu', 'bpFlush', 'bpStatic', 'bpLen', 'bpRes', 'bpEquip', 'bpMat', 'bpEff', 'bpSfFlow', 'bpSfHead', 'bpFitPct', 'bpSuction'].forEach(id => {
     document.getElementById(id).addEventListener('input', calcBooster);
@@ -1181,11 +1185,11 @@
     const vL = 16.5 * (qLpm / zMax) * ((pu * pi) / (dp * pc));
     const stdSizes = [24, 50, 80, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000];
     const selL = stdSizes.find(s => s >= vL) || (Math.ceil(vL / 500) * 500);
-    out.innerHTML = `<div style="background:var(--primary-soft);padding:10px;border-radius:10px;margin-top:6px;">
+    setBidiHtml(out, `<div style="background:var(--primary-soft);padding:10px;border-radius:10px;margin-top:6px;">
       <div style="font-size:12px;font-weight:800;color:var(--primary);">سعة خزان الضغط القياسية (Pressure Vessel)</div>
       <div class="calc-main-val ltr" style="font-size:20px;font-weight:900;margin:2px 0;">${selL} L <span style="font-size:12.5px;font-weight:700;">(المحسوب ${Math.ceil(vL)} L)</span></div>
       <div style="font-size:11px;color:var(--text-muted);">ℹ️ تم التحويل تلقائياً للضغط المطلق (+1 bar): <span class="ltr">Pi=${pi.toFixed(1)} · Pu=${pu.toFixed(1)} · Pc=${pc.toFixed(1)} bar abs</span> (شحن الهواء الابتدائي ≈ <span class="ltr">${Math.max(0.2, pStartG - 0.3).toFixed(1)} bar gauge</span>).</div>
-    </div>`;
+    </div>`);
   }
   document.getElementById('pvQ').addEventListener('input', (e) => { e.target.dataset.manual = '1'; calcPressureVessel(); });
   document.getElementById('btnSyncPvQ').addEventListener('click', () => { delete document.getElementById('pvQ').dataset.manual; calcBooster(); showToast('تم سحب التدفق من طلمبة الرفع ↺'); });
@@ -1285,17 +1289,17 @@
       const gasSizes = [6, 10, 12, 14, 16, 20, 24, 30];
       const selGas = gasSizes.find(s => s >= recLpm) || Math.ceil(recLpm / 5) * 5;
       lastHwSummary = `سخان غاز/فوري (${b.name} · بدون تخزين): تدفق لحظي ${recLpm.toFixed(1)} L/min (${Math.round(recLhr)} L/hr) ← مقاس قياسي ${selGas} L/min | قدرة ${powerKw.toFixed(1)} kW (${(btuHr/1000).toFixed(1)} MBH)`;
-      wrap.innerHTML = `
+      setBidiHtml(wrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:var(--primary);font-weight:800;">سعة سخان الغاز / الفوري (بدون Storage Factor)</div>
-          <div class="calc-main-val ltr">${selGas} L/min <span style="font-size:14px;font-weight:700;">(الفعلي ${recLpm.toFixed(1)} L/min)</span></div>
+          <div class="calc-main-val">${selGas} L/min <span style="font-size:14px;font-weight:700;">(الفعلي ${recLpm.toFixed(1)} L/min)</span></div>
           <div class="calc-sub-grid">
             <div class="calc-mini"><span>التدفق المستمر (Probable Max)</span><strong class="ltr">${Math.round(recLhr)} L/hr · ${recGph.toFixed(1)} GPH</strong></div>
             <div class="calc-mini"><span>القدرة الحرارية (ΔT=${dtC}°C)</span><strong class="ltr">${powerKw.toFixed(1)} kW · ${(btuHr/1000).toFixed(1)} MBH</strong></div>
             <div class="calc-mini"><span>إجمالي الطلب قبل DF</span><strong class="ltr">${totalGph} GPH (${Math.round(totalLph)} LPH)</strong></div>
-            <div class="calc-mini"><span>معامل التزامن (DF)</span><strong class="ltr">${b.df} (بدون تخزين)</strong></div>
+            <div class="calc-mini"><span>معامل التزامن (DF)</span><strong>${b.df} (بدون تخزين)</strong></div>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -1309,17 +1313,17 @@
     const modeTitle = hwMode === 'central' ? `سعة الخزان المركزي (استفادة ${Math.round(usable*100)}%)` : 'سعة السخان الكهربائي (ASPE Table 6-1 المباشر)';
 
     lastHwSummary = `سخان كهرباء (${b.name} · ${hwMode === 'central' ? 'مركزي' : 'ASPE'}): محسوب ${Math.round(tankL)} L (${Math.round(tankGal)} Gal) ← قياسي ${selL} L | استرداد ${Math.round(recLhr)} L/hr | قدرة ${powerKw.toFixed(1)} kW (${elecStr})`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">${modeTitle}</div>
-        <div class="calc-main-val ltr">${Math.round(tankL).toLocaleString()} L <span style="font-size:14px;font-weight:700;">← قياسي ${selL.toLocaleString()} L (${Math.round(tankGal)} Gal)</span></div>
+        <div class="calc-main-val">${Math.round(tankL).toLocaleString()} L <span style="font-size:14px;font-weight:700;">← قياسي ${selL.toLocaleString()} L (${Math.round(tankGal)} Gal)</span></div>
         <div class="calc-sub-grid">
           <div class="calc-mini"><span>معدل الاسترداد (HWRT)</span><strong class="ltr">${Math.round(recLhr)} L/hr · ${recGph.toFixed(1)} GPH</strong></div>
-          <div class="calc-mini"><span>قدرة التسخين (ΔT=${dtC}°C)</span><strong class="ltr">${powerKw.toFixed(1)} kW${selL <= 100 ? ` (كتالوج ${stdKw} kW)` : ''}</strong></div>
-          <div class="calc-mini"><span>الأمبير والقاطع المقترح</span><strong class="ltr">${elecStr}</strong></div>
+          <div class="calc-mini"><span>قدرة التسخين (ΔT=${dtC}°C)</span><strong>${powerKw.toFixed(1)} kW${selL <= 100 ? ` (كتالوج ${stdKw} kW)` : ''}</strong></div>
+          <div class="calc-mini"><span>الأمبير والقاطع المقترح</span><strong>${elecStr}</strong></div>
           <div class="calc-mini"><span>المعاملات (DF · SF)</span><strong class="ltr">DF ${b.df} · SF ${b.sf} (${Math.round(totalLph)} LPH)</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   document.getElementById('hwBldg').addEventListener('change', () => { renderHwFixtures(); calcHotWater(); });
   ['hwDtC', 'hwUsable'].forEach(id => { document.getElementById(id).addEventListener('input', calcHotWater); document.getElementById(id).addEventListener('change', calcHotWater); });
@@ -1398,19 +1402,19 @@
     const ipcReduceWarn = (leader && horiz && horiz.in < leader.in);
 
     lastStormSummary = `صرف أمطار IPC (${Math.round(areaM2)} m² @ ${Math.round(rainMm)} mm/h): Q=${totalLs.toFixed(2)} L/s (${totalGpm.toFixed(1)} GPM) | ${drains} عمود رأسي ${leaderTxt} | الخط الأفقي (${slopeLbl}) ${horizTxt}`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">أقطار مواسير صرف الأمطار (IPC 2021)</div>
-        <div class="calc-main-val ltr" style="font-size:21px;">رأسي: ${leaderTxt} · أفقي: ${horizTxt}</div>
+        <div class="calc-main-val" style="font-size:21px;">رأسي: ${leaderTxt} · أفقي: ${horizTxt}</div>
         ${ipcReduceWarn ? `<div class="warn-box" style="margin-top:8px;"><strong>⚠️ قاعدة IPC 1101.5:</strong> لا يُسمح بتصغير القطر في اتجاه الجريان — اجعل الأفقي لا يقل عن قطر الرأسي (${leaderTxt}).</div>` : ''}
         ${(leader && leader.in < 3) ? `<div class="warn-box" style="margin-top:8px;"><strong>📌 ملاحظة موقع عملية:</strong> القطر النظري أقل من 3" — عملياً لا يُفضل تركيب صرف مطر أقل من <span class="ltr">Ø 3" (75 mm)</span> أو <span class="ltr">4" (100 mm)</span> منعاً للانسداد بالتراب وأوراق الشجر.</div>` : ''}
         <div class="calc-sub-grid">
           <div class="calc-mini"><span>التدفق الإجمالي (Total Q)</span><strong class="ltr">${totalLs.toFixed(2)} L/s · ${totalGpm.toFixed(1)} GPM</strong></div>
           <div class="calc-mini"><span>التدفق لكل بالوعة (${drains})</span><strong class="ltr">${perDrainLs.toFixed(2)} L/s · ${perDrainGpm.toFixed(1)} GPM</strong></div>
           <div class="calc-mini"><span>المساحة الفعالة (+50% حوائط)</span><strong class="ltr">${Math.round(areaM2)} m² · ${Math.round(areaM2*10.7639)} ft²</strong></div>
-          <div class="calc-mini"><span>سعة الخط الأفقي (${slopeLbl})</span><strong class="ltr">${horiz ? horiz[slope] + ' GPM' : 'خارج الجدول'}</strong></div>
+          <div class="calc-mini"><span>سعة الخط الأفقي (${slopeLbl})</span><strong>${horiz ? horiz[slope] + ' GPM' : 'خارج الجدول'}</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['stArea', 'stWall', 'stRain', 'stDrains', 'stSlope'].forEach(id => { document.getElementById(id).addEventListener('input', calcStorm); document.getElementById(id).addEventListener('change', calcStorm); });
   document.getElementById('btnCopyStorm').addEventListener('click', () => lastStormSummary && copyText(lastStormSummary, 'تم نسخ حساب صرف الأمطار 📋'));
@@ -1483,7 +1487,7 @@
         lastGasFireSummary = ''; return;
       }
       if (tMax < tMin) {
-        wrap.innerHTML = `<div class="warn-box"><strong>⚠️ تنبيه درجات الحرارة:</strong> أقصى حرارة صيفاً (<span class="ltr">${tMax}°C</span>) يجب أن تكون أكبر من أو تساوي أقل حرارة تصميمية (<span class="ltr">${tMin}°C</span>).</div>`;
+        setBidiHtml(wrap, `<div class="warn-box"><strong>⚠️ تنبيه درجات الحرارة:</strong> أقصى حرارة صيفاً (<span class="ltr">${tMax}°C</span>) يجب أن تكون أكبر من أو تساوي أقل حرارة تصميمية (<span class="ltr">${tMin}°C</span>).</div>`);
         lastGasFireSummary = ''; return;
       }
 
@@ -1498,7 +1502,7 @@
       const agentName = isFm ? 'FM-200 (HFC-227ea)' : 'Novec 1230 (FK-5-1-12)';
 
       lastGasFireSummary = `إطفاء ${agentName} (${netVol.toFixed(1)} m³ · C=${C}% @ ${tMin}°C): الوزن ${massKg.toFixed(1)} kg (تعبئة ${fillKg} kg · ~${cylVolL} L) | تركيز الصيف @${tMax}°C = ${cMax.toFixed(2)}% (NOAEL ${noael}%)`;
-      wrap.innerHTML = `
+      setBidiHtml(wrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:var(--primary);font-weight:800;">كمية غاز ${agentName} المطلوبة (NFPA 2001)</div>
           <div class="calc-main-val ltr">${fillKg} kg <span style="font-size:14px;font-weight:700;">(المحسوب ${massKg.toFixed(1)} kg)</span></div>
@@ -1510,9 +1514,9 @@
             <div class="calc-mini"><span>الحجم المحمي (Net V)</span><strong class="ltr">${netVol.toFixed(1)} m³</strong></div>
             <div class="calc-mini"><span>الحجم النوعي S (@${tMin}°C)</span><strong class="ltr">${sMin.toFixed(4)} m³/kg</strong></div>
             <div class="calc-mini"><span>سعة الأسطوانات التقديرية</span><strong class="ltr">~${cylVolL} L</strong></div>
-            <div class="calc-mini"><span>تركيز الصيف (@${tMax}°C)</span><strong class="ltr">${cMax.toFixed(2)}% (حد ${noael}%)</strong></div>
+            <div class="calc-mini"><span>تركيز الصيف (@${tMax}°C)</span><strong>${cMax.toFixed(2)}% (حد ${noael}%)</strong></div>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -1523,7 +1527,7 @@
       const totalKg = netVol * factor;
       const nCyl = Math.ceil(totalKg / cylKg);
       lastGasFireSummary = `إطفاء CO₂ (NFPA 12 · ${netVol.toFixed(1)} m³ · معامل ${factor} kg/m³): الوزن ${totalKg.toFixed(1)} kg | عدد الأسطوانات ${nCyl} × ${cylKg} kg`;
-      wrap.innerHTML = `
+      setBidiHtml(wrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:var(--primary);font-weight:800;">كمية غاز CO₂ المطلوبة (NFPA 12)</div>
           <div class="calc-main-val ltr">${Math.ceil(totalKg)} kg <span style="font-size:14px;font-weight:700;">(${nCyl} × ${cylKg} kg)</span></div>
@@ -1535,7 +1539,7 @@
             <div class="calc-mini"><span>الوزن المحسوب</span><strong class="ltr">${totalKg.toFixed(1)} kg</strong></div>
             <div class="calc-mini"><span>إجمالي الأسطوانات</span><strong class="ltr">${nCyl} × ${cylKg} kg</strong></div>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -1544,7 +1548,7 @@
     const massG = netVol * dens;
     const nGen = Math.ceil(massG / genG);
     lastGasFireSummary = `إطفاء Aerosol (NFPA 2010 · ${netVol.toFixed(1)} m³ @ ${dens} g/m³): الكتلة ${Math.round(massG)} g (${(massG/1000).toFixed(2)} kg) | ${nGen} مولد × ${genG} g`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">كمية الإيروسول المطلوبة (NFPA 2010)</div>
         <div class="calc-main-val ltr">${Math.round(massG).toLocaleString()} g <span style="font-size:14px;font-weight:700;">(${(massG/1000).toFixed(2)} kg)</span></div>
@@ -1555,7 +1559,7 @@
           <div class="calc-mini"><span>عدد المولدات المقترح</span><strong class="ltr">${nGen} × ${genG} g</strong></div>
           <div class="calc-mini"><span>الكتلة المركّبة الفعلية</span><strong class="ltr">${((nGen*genG)/1000).toFixed(2)} kg</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['gfL', 'gfW', 'gfH', 'gfVoid', 'gfConc', 'gfTmin', 'gfTmax', 'gfCo2Haz', 'gfCo2Cyl', 'gfAeroDens', 'gfAeroGen'].forEach(id => {
     document.getElementById(id).addEventListener('input', calcGasFire);
@@ -1604,7 +1608,7 @@
     const jockBar = +(bar + 0.7).toFixed(1);
 
     lastFireTankSummary = `خزان وطلمبة حريق (إجمالي ${gpm} GPM × ${mins} min): السعة ${volM3.toFixed(1)} m³ (${Math.round(totalGal).toLocaleString()} Gal) | أبعاد مقترحة ${sideM.toFixed(1)}×${sideM.toFixed(1)}×${totalDepth.toFixed(1)}m | موتور ~${motorKw.toFixed(1)} kW (${Math.ceil(motorHp)} HP) @ ${bar} bar | Jockey ${jockGpm} GPM @ ${jockBar} bar`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">السعة الفعالة لخزان مياه الحريق (إجمالي Q = ${gpm} GPM)</div>
         <div class="calc-main-val ltr">${volM3.toFixed(1)} m³ <span style="font-size:14px;font-weight:700;">(${Math.round(totalGal).toLocaleString()} US Gal)</span></div>
@@ -1614,7 +1618,7 @@
           <div class="calc-mini"><span>طلمبة التعويض (Jockey)</span><strong class="ltr">${jockGpm} GPM @ ${jockBar} bar</strong></div>
           <div class="calc-mini"><span>التدفق الإجمالي (L/s)</span><strong class="ltr">${(gpm * 0.0630902).toFixed(1)} L/s (${gpm} GPM)</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['ftGpm', 'ftBar', 'ftDepth'].forEach(id => {
     document.getElementById(id).addEventListener('input', calcFireTank);
@@ -1704,19 +1708,19 @@
     if (!row) warns.push(`عدد الرشاشات (${count}) تجاوز حد جدول ${hazName} — احسب الشبكة هيدروليكياً (Elite / PipeNet).`);
 
     lastFpSummary = `مواسير حريق (${hazName} · ${mat === 'steel' ? 'Steel' : 'Copper'} · ${count} رشاش): قطر ${mainTxt} | Main Drain: ${drainSize} | تحاميل: ≤${hangerDist} | زجاج: ${bulbTxt}`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">قطر الماسورة المطلوب (NFPA 13 — ${hazName})</div>
-        <div class="calc-main-val ltr">${mainTxt}</div>
+        <div class="calc-main-val">${mainTxt}</div>
         ${areaNote ? `<div style="font-size:11.5px;color:var(--primary);margin-top:4px;font-weight:700;">📐 ${areaNote} (أقصى مسافة بين الرشاشات ${cfg.maxSpacing})</div>` : ''}
         ${warns.length ? `<div class="warn-box" style="margin-top:8px;"><strong>⚠️ تنبيه كود NFPA 13:</strong>${warns.map(w => `<div>• ${w}</div>`).join('')}</div>` : ''}
         <div class="calc-sub-grid">
-          <div class="calc-mini"><span>مقاس الـ Main Drain</span><strong class="ltr">${drainSize}</strong></div>
+          <div class="calc-mini"><span>مقاس الـ Main Drain</span><strong>${drainSize}</strong></div>
           <div class="calc-mini"><span>أقصى مسافة تحاميل (${mat === 'steel' ? 'Steel' : 'Copper'})</span><strong class="ltr">≤ ${hangerDist}</strong></div>
           <div class="calc-mini"><span>لون زجاج الرشاش المقترح</span><strong>${bulbTxt}</strong></div>
           <div class="calc-mini"><span>مسافة الرشاشات (Max Spacing)</span><strong class="ltr">${cfg.maxSpacing}</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['fpHazard', 'fpMat', 'fpCount', 'fpArea', 'fpLineType', 'fpTemp'].forEach(id => {
     document.getElementById(id).addEventListener('input', calcFirePipe);
@@ -1782,18 +1786,18 @@
       : (sys === 'ground_only' ? `<div style="font-size:11.5px;color:var(--primary);margin-top:6px;font-weight:700;">📌 التغذية مباشرة من الخزان الأرضي عبر Booster Pump VFD (احسبها من حاسبة طلمبة الرفع).</div>` : '');
 
     lastDomTankSummary = `خزانات مياه (${pop} فرد · يومي ${dailyDesignM3.toFixed(1)} m³): إجمالي ${totalM3.toFixed(1)} m³ | أرضي ${groundM3.toFixed(1)} m³${roofM3 > 0 ? ` | علوي ${roofM3.toFixed(1)} m³` : ''}${transTxt}`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">سعة التخزين المطلوبة (شامل ${Math.round((sf-1)*100)}% أمان)</div>
-        <div class="calc-main-val ltr">${roofM3 > 0 ? `أرضي ${groundM3.toFixed(1)} m³ · علوي ${roofM3.toFixed(1)} m³` : `خزان أرضي ${groundM3.toFixed(1)} m³`}</div>
+        <div class="calc-main-val">${roofM3 > 0 ? `أرضي ${groundM3.toFixed(1)} m³ · علوي ${roofM3.toFixed(1)} m³` : `خزان أرضي ${groundM3.toFixed(1)} m³`}</div>
         ${noteHtml}
         <div class="calc-sub-grid">
           <div class="calc-mini"><span>الاستهلاك اليومي التصميمي</span><strong class="ltr">${dailyDesignM3.toFixed(1)} m³/day</strong></div>
           <div class="calc-mini"><span>إجمالي السعة الكلية</span><strong class="ltr">${totalM3.toFixed(1)} m³</strong></div>
-          <div class="calc-mini"><span>تعقيم الخزان (50 ppm · 3h)</span><strong class="ltr">HTH ${(totalM3/14).toFixed(2)} kg · غاز ${(totalM3/20).toFixed(2)} kg</strong></div>
+          <div class="calc-mini"><span>تعقيم الخزان (50 ppm · 3h)</span><strong>HTH ${(totalM3/14).toFixed(2)} kg · غاز ${(totalM3/20).toFixed(2)} kg</strong></div>
           ${transHtml}
         </div>
-      </div>`;
+      </div>`);
   }
   document.getElementById('dtSys').addEventListener('change', syncDomTankUi);
   ['dtBldg', 'dtPop', 'dtDays', 'dtSf', 'dtGdays', 'dtRdays', 'dtFillH', 'dtStat', 'dtLen', 'dtExtraH'].forEach(id => {
@@ -1931,10 +1935,10 @@
       const ventMode = stCol === 'le3' ? 'Stack Vent (فوق العمود كافي غالباً)' : 'Vent Stack موازي إلزامي';
       const coDist = (bd && bd.in <= 4) ? 'كل 15م عملي (22.8–30م كود)' : 'كل 30م + قاعدة العمود';
       lastDrainSummary = `صرف صحي ${sysLbl} (${totalDfu} DFU${hasWc ? ' · يشمل WC' : ''}): فرع ${fmt(br)} | عمود ${fmt(st)} | رئيسي ${fmt(bd)} | تهوية Ø${ventIn}" (${ventMm}mm)`;
-      wrap.innerHTML = `
+      setBidiHtml(wrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:var(--primary);font-weight:800;">مقاسات ${sysLbl} (${totalDfu} DFU · IPC 710.1)</div>
-          <div class="calc-main-val ltr" style="font-size:20px;">رئيسي: ${fmt(bd)} · عمود: ${fmt(st)}</div>
+          <div class="calc-main-val" style="font-size:20px;">رئيسي: ${fmt(bd)} · عمود: ${fmt(st)}</div>
           ${nonReduce ? `<div style="font-size:11.5px;color:var(--accent);margin-top:4px;font-weight:800;">⚠️ قاعدة IPC 704.2: تم توحيد قطر العمود/الرئيسي إلى ${fmt(br)} لمنع تصغير القطر في اتجاه الجريان.</div>` : ''}
           ${hasWc ? `<div style="font-size:11.5px;color:var(--primary);margin-top:4px;font-weight:700;">ℹ️ قاعدة السوق المصري والكود: أي خط يخدم قاعدة WC لا يقل عن Ø4" (110mm) حتى لو قاعدة واحدة.</div>` : ''}
           <div class="calc-sub-grid">
@@ -1944,9 +1948,9 @@
             <div class="calc-mini"><span>عمود التهوية (Vent · IPC 906)</span><strong class="ltr">Ø ${ventIn}" (${ventMm}mm)</strong><div style="font-size:10px;color:var(--text-muted);margin-top:2px;">${ventMode}</div></div>
             <div class="calc-mini"><span>الميل القياسي (IPC 704.1)</span><strong class="ltr">${bd.in <= 2.5 ? '2% (2 cm/m)' : bd.in <= 6 ? '1% (1 cm/m)' : '0.5% (0.5 cm/m)'}</strong></div>
             <div class="calc-mini"><span>طبة التسليك (Cleanout · IPC 708)</span><strong style="font-size:12px;">${coDist}</strong></div>
-            <div class="calc-mini" style="grid-column:1/-1;"><span>تحاميل uPVC (IPC 308.5 · تيش وأكمون · بنطة هيلتي) · مسافة 10D</span><strong class="ltr">${bd.in <= 3 ? '80–100 / 150–200cm · M8 (بنطة 10)' : bd.in <= 4 ? '100–120 / 200–300cm · M10 (بنطة 12)' : '120 / 300cm · M12 (بنطة 15/16)'} · 10D = ${((st ? (st.in === 4 ? 110 : (st.in === 6 ? 160 : st.mm)) : 110) * 10 / 1000).toFixed(2)} m</strong></div>
+            <div class="calc-mini" style="grid-column:1/-1;"><span>تحاميل uPVC (IPC 308.5 · تيش وأكمون · بنطة هيلتي) · مسافة 10D</span><strong>${bd.in <= 3 ? '80–100 / 150–200cm · M8 (بنطة 10)' : bd.in <= 4 ? '100–120 / 200–300cm · M10 (بنطة 12)' : '120 / 300cm · M12 (بنطة 15/16)'} · 10D = ${((st ? (st.in === 4 ? 110 : (st.in === 6 ? 160 : st.mm)) : 110) * 10 / 1000).toFixed(2)} m</strong></div>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -2019,11 +2023,11 @@
 
         const fmtCm = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} cm (${(v/100).toFixed(3)} m)`;
         lastDrainSummary = `ميول صرف (فوق البلاطة · ${datum.toUpperCase()} · Ø${diaMm}mm): L=${lenM}m @ ${slopePct}% | هبوط ΔH=${dropCm.toFixed(1)}cm | بداية IL=${startIl.toFixed(1)}cm ← نهاية IL=${endIl.toFixed(1)}cm (فوق الخرسانة ${endIlSsl.toFixed(1)}cm)`;
-        wrap.innerHTML = `
+        setBidiHtml(wrap, `
           <div class="calc-result">
             ${svgHtml}
             <div style="font-size:12px;color:var(--primary);font-weight:800;">نتيجة الميل والمناسيب (${dir === 'fwd' ? 'أمامي' : 'عكسي'} · مرجع ${datum.toUpperCase()})</div>
-            <div class="calc-main-val ltr">ΔH = ${dropCm.toFixed(1)} cm <span style="font-size:14px;font-weight:700;">| ${dir === 'fwd' ? 'نهاية IL' : 'بداية IL'}: ${dir === 'fwd' ? (endIl >= 0 ? '+' : '') + endIl.toFixed(1) : (startIl >= 0 ? '+' : '') + startIl.toFixed(1)} cm</span></div>
+            <div class="calc-main-val">ΔH = ${dropCm.toFixed(1)} cm <span style="font-size:14px;font-weight:700;">| ${dir === 'fwd' ? 'نهاية IL' : 'بداية IL'}: ${dir === 'fwd' ? (endIl >= 0 ? '+' : '') + endIl.toFixed(1) : (startIl >= 0 ? '+' : '') + startIl.toFixed(1)} cm</span></div>
             ${statusHtml}${lowSlopeWarn}
             <div class="calc-sub-grid">
               <div class="calc-mini"><span>البداية (IL / CL / TOP)</span><strong class="ltr" style="font-size:11.5px;">${startIl.toFixed(1)} / ${startCl.toFixed(1)} / ${startTop.toFixed(1)} cm</strong></div>
@@ -2031,7 +2035,7 @@
               <div class="calc-mini"><span>النهاية بالنسبة لـ FFL</span><strong class="ltr">${fmtCm(endIlFfl)}</strong></div>
               <div class="calc-mini"><span>النهاية فوق الخرسانة SSL</span><strong class="ltr">${fmtCm(endIlSsl)}</strong></div>
             </div>
-          </div>`;
+          </div>`);
       } else {
         // Under-Slab: refElev is distance DOWN from structural slab soffit (positive cm downwards)
         // BOP (Bottom of Pipe) = TOP + diaCm; if user enters TOP -> BOP = ref + diaCm; CL -> ref + diaCm/2; IL/BOP -> ref
@@ -2073,11 +2077,11 @@
         </svg></div>`;
 
         lastDrainSummary = `ميول صرف (تحت السقف المعلق · Ø${diaMm}mm): L=${lenM}m @ ${slopePct}% | هبوط ΔH=${dropCm.toFixed(1)}cm | سقوط بداية BOP=-${startBop.toFixed(1)}cm ← نهاية BOP=-${endBop.toFixed(1)}cm (خلوص جبس ${clearance.toFixed(1)}cm)`;
-        wrap.innerHTML = `
+        setBidiHtml(wrap, `
           <div class="calc-result" style="${clash ? 'border-color:var(--danger);background:var(--danger-soft);' : ''}">
             ${svgHtml}
             <div style="font-size:12px;color:${clash ? 'var(--danger)' : 'var(--primary)'};font-weight:800;">نتيجة السقوط تحت السقف المعلق (${dir === 'fwd' ? 'أمامي' : 'عكسي'})</div>
-            <div class="calc-main-val ltr" style="${clash ? 'color:var(--danger);' : ''}">ΔH = ${dropCm.toFixed(1)} cm <span style="font-size:14px;font-weight:700;">| ${dir === 'fwd' ? 'سقوط النهاية BOP' : 'سقوط البداية BOP'}: -${dir === 'fwd' ? endBop.toFixed(1) : startBop.toFixed(1)} cm</span></div>
+            <div class="calc-main-val" style="${clash ? 'color:var(--danger);' : ''}">ΔH = ${dropCm.toFixed(1)} cm <span style="font-size:14px;font-weight:700;">| ${dir === 'fwd' ? 'سقوط النهاية BOP' : 'سقوط البداية BOP'}: -${dir === 'fwd' ? endBop.toFixed(1) : startBop.toFixed(1)} cm</span></div>
             ${statusHtml}${lowSlopeWarn}
             <div class="calc-sub-grid">
               <div class="calc-mini"><span>البداية (TOP / CL / BOP)</span><strong class="ltr" style="font-size:11.5px;">-${startTop.toFixed(1)} / -${startCl.toFixed(1)} / -${startBop.toFixed(1)} cm</strong></div>
@@ -2085,7 +2089,7 @@
               <div class="calc-mini"><span>الخلوص المتبقي فوق الجبس</span><strong class="ltr" style="color:${clash ? 'var(--danger)' : 'var(--primary)'};">${clearance.toFixed(1)} cm</strong></div>
               <div class="calc-mini"><span>الميل والهبوط الكلي</span><strong class="ltr">${slopePct}% · ${dropCm.toFixed(1)} cm (${(dropCm/100).toFixed(3)} m)</strong></div>
             </div>
-          </div>`;
+          </div>`);
       }
       return;
     }
@@ -2336,7 +2340,7 @@
         </svg>`;
       }
 
-      resEl.innerHTML = `<div class="calc-result">
+      setBidiHtml(wrap, `<div class="calc-result">
         <div style="font-size:12px;color:var(--text-muted);font-weight:700;">نتيجة تصميم التهوية (IPC Chapter 9)</div>
         <div class="calc-main-val" style="color:${badgeColor};">${mainTitle}</div>
         <div class="calc-sub-grid">
@@ -2349,7 +2353,7 @@
         <div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);line-height:1.6;">
           ${notes.map(n => `<div>• ${n}</div>`).join('')}
         </div>
-      </div>`;
+      </div>`);
       return;
     }
 
@@ -2368,7 +2372,7 @@
       const headM = Math.ceil((statM + 3.5) * 1.15);
       const minPipe = sType === 'sewage' ? 'Ø 2"–3" (50–75mm · Solids-Handling)' : 'Ø 2" (50mm)';
       lastDrainSummary = `بيارة ${sType === 'sewage' ? 'مجاري Sewage' : 'جراج/مطر Sump'} (${qLpm} L/min): سعة فعالة ${volM3.toFixed(2)} m³ (${sideM.toFixed(1)}×${sideM.toFixed(1)}×${totalDepth.toFixed(1)}m) | غاطس ${qLs.toFixed(2)} L/s @ ${headM} m (1 Duty + 1 Standby)`;
-      wrap.innerHTML = `
+      setBidiHtml(wrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:var(--primary);font-weight:800;">سعة البيارة ومواصفة الغاطس (IPC 712)</div>
           <div class="calc-main-val ltr">${volM3.toFixed(2)} m³ · ${qLs.toFixed(2)} L/s @ ${headM} m</div>
@@ -2379,7 +2383,7 @@
             <div class="calc-mini"><span>الضاغط التقديري (Head)</span><strong class="ltr">${headM} m (${(headM/10.2).toFixed(1)} bar)</strong></div>
             <div class="calc-mini"><span>ماسورة الطرد (IPC 712)</span><strong class="ltr">${minPipe}</strong></div>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -2406,7 +2410,7 @@
     const greaseLbs = stdGpm * 2;
     const modelTxt = sel ? sel.model : 'استشارة المورد (>100 GPM)';
     lastDrainSummary = `مصيدة شحوم (PDI-G101 · تفريغ ${drainMin} دقيقة): المطلوب ${reqGpm} GPM → المقاس القياسي ${stdGpm} GPM (${greaseLbs} lbs شحوم · ${modelTxt})`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">مقاس مصيدة الشحوم القياسي (PDI-G101 / Zurn)</div>
         <div class="calc-main-val ltr">${stdGpm} GPM · ${greaseLbs} lbs</div>
@@ -2416,7 +2420,7 @@
           <div class="calc-mini"><span>سعة تخزين الشحوم</span><strong class="ltr">${greaseLbs} lbs (${Math.round(greaseLbs*0.4536)} kg)</strong></div>
           <div class="calc-mini"><span>طريقة الحساب</span><strong>${method === 'sink' ? 'أبعاد الأحواض' : 'طريقة DFU'}</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   let slChain = [];
   function renderSlChain() {
@@ -2427,10 +2431,10 @@
     if (clr) clr.style.display = 'inline-flex';
     const totL = slChain.reduce((a, s) => a + s.len, 0);
     const totH = slChain.reduce((a, s) => a + s.drop, 0);
-    box.innerHTML = `<div class="layer-box" style="font-size:12px;line-height:1.55;">
+    setBidiHtml(box, `<div class="layer-box" style="font-size:12px;line-height:1.55;">
       <div style="font-weight:800;color:var(--primary);margin-bottom:4px;">🔗 سلسلة المسار (${slChain.length} مقاطع · إجمالي <bdi dir="ltr">L=${totL.toFixed(1)}m · ΔH=${totH.toFixed(1)}cm</bdi>):</div>
       ${slChain.map((s, i) => `<div class="ltr" style="font-size:11.5px;">#${i+1}: Ø${s.dia}mm · ${s.len}m @ ${s.slope}% (ΔH ${s.drop.toFixed(1)}cm) | ${s.from.toFixed(1)} → ${s.to.toFixed(1)} cm</div>`).join('')}
-    </div>`;
+    </div>`);
   }
   function syncSlUi() {
     const loc = document.getElementById('slLoc').value;
@@ -2564,18 +2568,18 @@
 
     lastDwPiece = { dimLabel, lM, gauge, ductArea, insArea, netKg, grossKg };
     updateDwSummaryText();
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">الوزن الإجمالي للصاج (${gauge}G · شامل ${waste}% هالك)</div>
         <div class="calc-main-val ltr">${grossKg.toFixed(1)} kg <span style="font-size:14px;font-weight:700;">(صافي ${netKg.toFixed(1)} kg)</span></div>
         <div class="calc-sub-grid">
           <div class="calc-mini"><span>مساحة الصاج (Duct Area)</span><strong class="ltr">${ductArea.toFixed(2)} m²</strong></div>
-          <div class="calc-mini"><span>مساحة العزل (${insMm}mm)</span><strong class="ltr">${insMm > 0 ? insArea.toFixed(2) + ' m²' : 'بدون عزل'}</strong></div>
+          <div class="calc-mini"><span>مساحة العزل (${insMm}mm)</span><strong>${insMm > 0 ? insArea.toFixed(2) + ' m²' : 'بدون عزل'}</strong></div>
           <div class="calc-mini"><span>عدد لفات العزل (<bdi dir="ltr">${rollM2} m²</bdi>)</span><strong>${insMm > 0 ? `${rollsLbl} <span style="font-weight:600;color:var(--text-muted);">(<bdi dir="ltr">${rollsExact.toFixed(2)}</bdi>)</span>` : '—'}</strong></div>
           <div class="calc-mini"><span>مراجعة العزل / الطن</span><strong>${insMm > 0 ? `<bdi dir="ltr">${rollsPerTon.toFixed(1)}</bdi> لفة/طن · ${auditBadge}` : '—'}</strong></div>
           <div class="calc-mini" style="grid-column:1/-1;"><span>التخانة × الأبعاد</span><strong class="ltr">${gauge}G (${kgPerM2} kg/m²) · ${dimLabel} × ${lM} m</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   function getDwMto() {
     if (!Array.isArray(MEP.getState().ductMtoItems)) MEP.getState().ductMtoItems = [];
@@ -2633,7 +2637,7 @@
       return `${wi} لفة ${f === 1 ? 'وربع' : f === 2 ? 'ونص' : 'و¾'}`;
     };
     const totRPT = totKg > 0 && totIns > 0 ? (totRolls / (totKg / 1000)) : 0;
-    w.innerHTML = `<div class="layer-box">
+    setBidiHtml(w, `<div class="layer-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <strong style="font-size:12.5px;color:var(--primary);">📦 تجميع خط الدكت (${items.length} مقاطع · محفوظ تلقائياً)</strong>
         <button class="btn btn-danger btn-sm" id="btnClearDwMto" style="padding:3px 8px;font-size:11px;">مسح الكل</button>
@@ -2655,7 +2659,7 @@
         <button class="btn btn-primary btn-sm" id="btnExportDwXlsx" style="flex:1;">📊 تصدير شيت Excel (.xlsx)</button>
         <button class="btn btn-soft btn-sm" id="btnShareDwXlsx">📤 مشاركة</button>
       </div>
-    </div>`;
+    </div>`);
     w.querySelectorAll('[data-dwdel]').forEach(b => b.addEventListener('click', () => { items.splice(Number(b.dataset.dwdel), 1); saveState(); renderDwMto(); }));
     document.getElementById('btnClearDwMto').addEventListener('click', () => { MEP.getState().ductMtoItems = []; saveState(); renderDwMto(); });
     document.getElementById('btnExportDwXlsx').addEventListener('click', () => exportDwMtoExcel(false));
@@ -2695,7 +2699,7 @@
     if (!w) return;
     if (!etPipes.length) { w.innerHTML = ''; return; }
     const sumL = etPipes.reduce((a, x) => a + x.volL, 0);
-    w.innerHTML = `<div class="layer-box" style="padding:8px 10px;">
+    setBidiHtml(w, `<div class="layer-box" style="padding:8px 10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
         <strong style="font-size:12px;color:var(--primary);">🔧 خطوط المواسير المضافة (${etPipes.length})</strong>
         <button type="button" class="btn btn-danger btn-sm" id="btnClearEtPipes" style="padding:2px 7px;font-size:11px;">مسح الخطوط</button>
@@ -2705,7 +2709,7 @@
         <span><strong dir="ltr">${Math.round(x.volL).toLocaleString()} L</strong> <button type="button" class="icon-btn" style="width:22px;height:22px;font-size:11px;" data-etdel="${i}">✕</button></span>
       </div>`).join('')}
       <div style="font-size:11.5px;font-weight:700;color:var(--primary);margin-top:5px;">إجمالي المواسير المضافة: <bdi dir="ltr">${Math.round(sumL).toLocaleString()} L</bdi></div>
-    </div>`;
+    </div>`);
     w.querySelectorAll('[data-etdel]').forEach(b => b.addEventListener('click', () => {
       etPipes.splice(Number(b.dataset.etdel), 1); persistFixtureCounts(); renderEtPipeList(); calcExpTank();
     }));
@@ -2748,7 +2752,7 @@
       lastEstVs = vsL;
       const vsGal = vsL / 3.78541;
       lastEtSummary = `حجم مياه الشبكة (${tr} TR + ${etPipes.length} خطوط مواسير): ${Math.round(vsL).toLocaleString()} L (${Math.round(vsGal).toLocaleString()} US Gal)`;
-      wrap.innerHTML = `
+      setBidiHtml(wrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:var(--primary);font-weight:800;">حجم المياه التقديري بالشبكة (Vs)</div>
           <div class="calc-main-val ltr">${Math.round(vsL).toLocaleString()} L <span style="font-size:14px;font-weight:700;">(${Math.round(vsGal).toLocaleString()} Gal)</span></div>
@@ -2756,7 +2760,7 @@
             <div class="calc-mini"><span>من سعة الشيلر (<bdi dir="ltr">${tr} TR × ${lPerTr}</bdi>)</span><strong class="ltr">${Math.round(tr*lPerTr).toLocaleString()} L</strong></div>
             <div class="calc-mini"><span>من خطوط المواسير (<bdi dir="ltr">${totalPipeLen} m</bdi>)</span><strong class="ltr">${Math.round(totalPipeVol).toLocaleString()} L</strong></div>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -2767,7 +2771,7 @@
     const p2g = parseFloat(document.getElementById('etP2').value);
     const alpha = document.getElementById('etPipe').value === 'copper' ? 17.1e-6 : 11.7e-6;
     if (isNaN(vsL) || vsL <= 0 || isNaN(t1) || isNaN(t2) || t2 <= t1 || isNaN(p1g) || isNaN(p2g) || p2g <= p1g) {
-      wrap.innerHTML = `<div class="warn-box">تأكد أن T2 > T1 وأن أقصى ضغط P_max أكبر من ضغط التعبئة P_fill.</div>`;
+      setBidiHtml(wrap, `<div class="warn-box">تأكد أن T2 > T1 وأن أقصى ضغط P_max أكبر من ضغط التعبئة P_fill.</div>`);
       lastEtSummary = ''; return;
     }
     const v1 = getWaterSv(t1), v2 = getWaterSv(t2);
@@ -2779,7 +2783,7 @@
     const std = [24, 35, 50, 80, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000];
     const selL = std.find(s => s >= vtL) || (Math.ceil(vtL / 500) * 500);
     lastEtSummary = `خزان تمدد مغلق ASHRAE (Vs=${Math.round(vsL)} L · ${t1}→${t2}°C · ${p1g}→${p2g} bar g): المحسوب ${Math.ceil(vtL)} L → القياسي ${selL} L (${Math.round(selL/3.78541)} Gal)`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">سعة خزان التمدد المغلق القياسية (ASHRAE)</div>
         <div class="calc-main-val ltr">${selL} L <span style="font-size:14px;font-weight:700;">(${Math.round(selL/3.78541)} Gal · المحسوب ${Math.ceil(vtL)} L)</span></div>
@@ -2790,7 +2794,7 @@
           <div class="calc-mini"><span>ضغط شحن الهواء المبدئي</span><strong class="ltr">${p1g.toFixed(1)} bar gauge</strong></div>
           <div class="calc-mini"><span>حجم مياه الشبكة (Vs)</span><strong class="ltr">${Math.round(vsL).toLocaleString()} L</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['etVs', 'etPipe', 'etT1', 'etT2', 'etP1', 'etP2', 'etTr', 'etLoopType', 'etPipeSz', 'etPipeL'].forEach(id => {
     document.getElementById(id).addEventListener('input', calcExpTank);
@@ -2831,7 +2835,7 @@
       const freeAreaM2 = (qLs / 1000) / faceVel;
       const grossAreaM2 = freeAreaM2 / freePct;
       lastGvSummary = `تهوية غرفة محول (${qty}×${kva} kVA · فقد ${heatKw.toFixed(1)} kW · ΔT=${dtC}°C): التدفق ${Math.round(qCfm).toLocaleString()} CFM (${Math.round(qLs).toLocaleString()} L/s) | مساحة Louver ${grossAreaM2.toFixed(2)} m² (فراغ ${Math.round(freePct*100)}%)`;
-      wrap.innerHTML = `
+      setBidiHtml(wrap, `
         <div class="calc-result">
           <div style="font-size:12px;color:var(--primary);font-weight:800;">تدفق التهوية المطلوب لغرفة المحول</div>
           <div class="calc-main-val ltr">${Math.round(qCfm).toLocaleString()} CFM <span style="font-size:14px;font-weight:700;">(${Math.round(qLs).toLocaleString()} L/s)</span></div>
@@ -2841,7 +2845,7 @@
             <div class="calc-mini"><span>المساحة الحرة (Free Area)</span><strong class="ltr">${freeAreaM2.toFixed(2)} m² (@ ${faceVel} m/s)</strong></div>
             <div class="calc-mini"><span>فرق الحرارة التصميمي</span><strong class="ltr">ΔT = ${dtC} °C (${(dtC*1.8).toFixed(0)} °F)</strong></div>
           </div>
-        </div>`;
+        </div>`);
       return;
     }
 
@@ -2864,7 +2868,7 @@
     const exhaustGrossM2 = ((coolLs / 1000) / faceVel) / freePct;
 
     lastGvSummary = `تهوية غرفة مولد (${kva} kVA / ${Math.round(kwe)} kWe · ΔT=${dtC}°C): إجمالي هواء السحب ${Math.round(totalIntakeCfm).toLocaleString()} CFM (${Math.round(totalIntakeLs).toLocaleString()} L/s) | Louver سحب ${intakeGrossM2.toFixed(2)} m² | طرد ${exhaustGrossM2.toFixed(2)} m²`;
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       <div class="calc-result">
         <div style="font-size:12px;color:var(--primary);font-weight:800;">إجمالي هواء السحب المطلوب لغرفة المولد</div>
         <div class="calc-main-val ltr">${Math.round(totalIntakeCfm).toLocaleString()} CFM <span style="font-size:14px;font-weight:700;">(${Math.round(totalIntakeLs).toLocaleString()} L/s)</span></div>
@@ -2874,7 +2878,7 @@
           <div class="calc-mini"><span>Louver السحب (Intake Gross)</span><strong class="ltr">${intakeGrossM2.toFixed(2)} m²</strong></div>
           <div class="calc-mini"><span>Louver الطرد (Exhaust Gross)</span><strong class="ltr">${exhaustGrossM2.toFixed(2)} m²</strong></div>
         </div>
-      </div>`;
+      </div>`);
   }
   ['gvTKva', 'gvTLoss', 'gvTQty', 'gvTDt', 'gvGKva', 'gvGRad', 'gvGComb', 'gvGDt', 'gvFree', 'gvVel'].forEach(id => {
     document.getElementById(id).addEventListener('input', calcGenVent);
@@ -3037,14 +3041,14 @@
     const stdHps = [0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100];
     const recHp = stdHps.find(h => h >= bhp * 1.15) || Math.ceil(bhp * 1.15);
     const kw = bhp * 0.7457;
-    out.innerHTML = `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">
+    setBidiHtml(out, `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">
       التدفق (${lastVentFlowLabel}): <strong style="color:var(--text);"><bdi dir="ltr">${Math.round(cfm).toLocaleString()} CFM</bdi></strong> ·
       ESP: <strong style="color:var(--text);"><bdi dir="ltr">${espInWg.toFixed(2)} in.WG (${Math.round(espInWg*249.09)} Pa)</bdi></strong>
     </div>
     <div class="calc-sub-grid" style="margin-top:6px;">
       <div class="calc-mini"><span>القدرة المحسوبة (BHP)</span><strong class="ltr">${bhp.toFixed(2)} HP (${kw.toFixed(2)} kW)</strong></div>
       <div class="calc-mini" style="border-color:var(--primary);"><span>الموتور القياسي (+15% أمان)</span><strong class="ltr" style="color:var(--primary);">${recHp} HP (${(recHp*0.7457).toFixed(2)} kW)</strong></div>
-    </div>`;
+    </div>`);
   }
 
   function calcVent() {
@@ -3095,7 +3099,7 @@
             <div class="calc-mini"><span>مكافئ التغيير الهوائي</span><strong class="ltr">≈ ${eqAch.toFixed(2)} OA ACH</strong></div>
             <div class="calc-mini"><span>منطقة التنفس Vbz</span><strong class="ltr">${Math.round(vbz).toLocaleString()} CFM</strong></div>
             <div class="calc-mini"><span>حد DCV الأدنى (بدون أشخاص)</span><strong class="ltr">${Math.round(dcvMin).toLocaleString()} CFM</strong></div>
-            <div class="calc-mini" style="grid-column:1/-1;border-color:var(--primary);"><span>صاج Tie-In مقترح (<bdi dir="ltr">0.10 in.WG/100ft</bdi>)</span><strong class="ltr">Ø${tie.dia}" (${tie.velRound} FPM) أو ${tie.rect}</strong></div>
+            <div class="calc-mini" style="grid-column:1/-1;border-color:var(--primary);"><span>صاج Tie-In مقترح (<bdi dir="ltr">0.10 in.WG/100ft</bdi>)</span><strong>Ø${tie.dia}" (${tie.velRound} FPM) أو ${tie.rect}</strong></div>
           </div>
         </div>
         <div class="layer-box" style="font-size:12.5px;line-height:1.6;">
@@ -3148,7 +3152,7 @@
             </div>
             <div class="calc-mini"><span>التدفق باللتر/ثانية</span><strong class="ltr">${lsGov.toFixed(1)} L/s</strong></div>
             <div class="calc-mini"><span>فصل الطرد (Table 5.5.1)</span><strong><bdi dir="ltr">${sepDist}</bdi></strong></div>
-            <div class="calc-mini" style="grid-column:1/-1;border-color:var(--primary);"><span>صاج طرد مقترح (<bdi dir="ltr">0.10 in.WG/100ft</bdi>)</span><strong class="ltr">Ø${tieExh.dia}" (${tieExh.velRound} FPM) أو ${tieExh.rect}</strong></div>
+            <div class="calc-mini" style="grid-column:1/-1;border-color:var(--primary);"><span>صاج طرد مقترح (<bdi dir="ltr">0.10 in.WG/100ft</bdi>)</span><strong>Ø${tieExh.dia}" (${tieExh.velRound} FPM) أو ${tieExh.rect}</strong></div>
           </div>
         </div>
         ${makeupBox}
@@ -3198,11 +3202,11 @@
 
       html = `
         <div class="calc-result">
-          <div style="font-size:12px;color:var(--danger);font-weight:800;">سحب الدخان — حريق (Smoke Exhaust · <bdi dir="ltr">${condSmoke}</bdi>)</div>
+          <div style="font-size:12px;color:var(--danger);font-weight:800;">سحب الدخان — حريق <bdi dir="ltr" class="bidi-ltr">(Smoke Exhaust · ${condSmoke})</bdi></div>
           <div class="calc-main-val ltr" style="color:var(--danger);">${Math.round(smokeCfm).toLocaleString()} CFM <span style="font-size:14px;font-weight:700;">(${Math.round(smokeM3h).toLocaleString()} m³/h)</span></div>
           <div class="calc-sub-grid">
             <div class="calc-mini" style="border-color:var(--primary);">
-              <span>التهوية العادية (<bdi dir="ltr">${condNorm}</bdi>)</span>
+              <span>التهوية العادية <bdi dir="ltr" class="bidi-ltr">(${condNorm})</bdi></span>
               <strong class="ltr" style="color:var(--primary);">${Math.round(normCfm).toLocaleString()} CFM</strong>
               <span style="font-size:11px;color:var(--text-muted);" class="ltr">${Math.round(normM3h).toLocaleString()} m³/h · ${Math.round(normLs).toLocaleString()} L/s</span>
             </div>
@@ -3274,7 +3278,7 @@
             <div class="calc-mini"><span>النطاق المسموح (Table 3)</span><strong class="ltr">${Math.round(cfmMin).toLocaleString()}–${Math.round(cfmMax).toLocaleString()} CFM</strong></div>
             <div class="calc-mini"><span>تعويض Makeup Air (85–90%)</span><strong class="ltr">${Math.round(mu85).toLocaleString()}–${Math.round(mu90).toLocaleString()} CFM</strong></div>
             <div class="calc-mini"><span>الكولارات (<bdi dir="ltr">≤ 900 FPM</bdi>)</span><strong>${collars} × <bdi dir="ltr">${collarSqIn}"×${collarSqIn}"</bdi> (أو <bdi dir="ltr">Ø${collarDiaIn}"</bdi>)</strong></div>
-            <div class="calc-mini"><span>دكت الشحوم (<bdi dir="ltr">@ 2000 FPM</bdi>)</span><strong class="ltr">${ductSqIn}"×${ductSqIn}" أو Ø${ductDiaIn}"</strong></div>
+            <div class="calc-mini"><span>دكت الشحوم (<bdi dir="ltr">@ 2000 FPM</bdi>)</span><strong>${ductSqIn}"×${ductSqIn}" أو Ø${ductDiaIn}"</strong></div>
             <div class="calc-mini" style="grid-column:1/-1;"><span>مقارنة السرعة الوجهية (<bdi dir="ltr">0.5 m/s / 100 FPM</bdi>) · التدفق بالساعة</span><strong class="ltr">${Math.round(cfmFace).toLocaleString()} CFM · ${Math.round(m3hRec).toLocaleString()} m³/h</strong></div>
           </div>
         </div>
@@ -3287,7 +3291,7 @@
       lastVentSummary = `هود مطبخ تجاري (ASHRAE 154)\nالنوع: ${kType==='wall'?'Wall-Mounted':'Single-Island'} | الحمل: ${kDuty} | المقاس: ${len}m × ${wid}m\nالسحب التصميمي: ${Math.round(cfmRec)} CFM (${Math.round(lsRec)} L/s · ${Math.round(m3hRec)} m³/h) [نطاق: ${Math.round(cfmMin)}–${Math.round(cfmMax)} CFM]\nMakeup Air (85–90%): ${Math.round(mu85)}–${Math.round(mu90)} CFM\nالكولارات (≤900 FPM): ${collars} × ${collarSqIn}"×${collarSqIn}" (أو Ø${collarDiaIn}") | Grease Duct (@2000 FPM): ${ductSqIn}"×${ductSqIn}" أو Ø${ductDiaIn}"`;
     }
 
-    wrap.innerHTML = html;
+    setBidiHtml(wrap, html);
     updateVentFanPower();
     updateCalcStickyBar();
   }
@@ -3962,7 +3966,7 @@
     else if (outTab === 'louver' || outTab === 'sandtrap') { specLbl = 'المساحة الفعالة (Free Area)'; specVal = `${cur.row.ae} ft² (${(cur.row.ae/10.7639).toFixed(2)} m²)`; }
     else if (outTab === 'register' && cur.row.alt) { specLbl = 'مقاسات مكافئة (الكتالوج)'; specVal = cur.row.alt; }
 
-    wrap.innerHTML = `
+    setBidiHtml(wrap, `
       ${liveSvgHtml}
       <div class="calc-result" style="${(ncExceed || cur.res.overMax) ? 'border-color:var(--danger);background:var(--danger-soft);' : ''}">
         <div style="font-size:12px;color:${(ncExceed || cur.res.overMax) ? 'var(--danger)' : 'var(--primary)'};font-weight:800;">${headerTitle}${qty > 1 ? ` (${qty} مخارج · ${Math.round(cfmEach)} CFM للمخرج)` : ''}</div>
@@ -3995,7 +3999,7 @@
       ${throwCheckHtml}
       <div class="layer-box" style="font-size:12px;color:var(--text-muted);line-height:1.55;">
         • التدفق لكل مخرج: <strong class="ltr" style="color:var(--text);">${Math.round(cfmEach).toLocaleString()} CFM (${(cfmEach*0.47195).toFixed(1)} L/s · ${Math.round(cfmEach*1.699).toLocaleString()} m³/h)</strong>
-      </div>`;
+      </div>`);
 
     lastOutSummary = `اختيار مخرج هواء (كتالوج الأندلسية)\nالنوع: ${ds.label}\nالتدفق: ${Math.round(totalCfm)} CFM (${qty} مخرج × ${Math.round(cfmEach)} CFM) | الفراغ: ${sp.name} (حد NC ${maxNc})\nالمقاس ${isAudit ? 'المختار للمراجعة' : 'الموصى به'}: ${cur.row.size}\nالصوت: ${fmtNc(cur.res.nc)}${ncExceed ? (needMoreOutlets && !isAudit ? ` [⚠️ أعلى من المسموح بـ +${ncDiff} dB — يُنصح بزيادة عدد المخارج]` : ` [⚠️ أعلى من المسموح بـ +${ncDiff} dB — الموصى به ${rec.row.size}]`) : ' (مطابق)'}\nفقد الضغط: ${cur.res.pt.toFixed(3)} in.WG (${Math.round(ptPa)} Pa) | السرعة: ${Math.round(cur.res.vn)} FPM\nThrow: ${throwTxt}`;
     updateCalcStickyBar();
@@ -4398,10 +4402,10 @@
       const totTrapezeM = +(hngCount * rec.trapezeLenM * mult * waste).toFixed(1);
       const barsNeeded = Math.ceil(totTrapezeM / barLen);
       trapTotM = totTrapezeM; trapBarsNeeded = barsNeeded; trapBarLen = barLen;
-      trapezeMtoHtml = `<div class="calc-mini"><span>إجمالي ${rec.isCChan ? 'C-Channel' : 'الزاوية'} (طول الواحدة ${rec.trapezeLenM}م${mult===2?' ×2 Double':''})</span><strong class="ltr">${totTrapezeM} m (${barsNeeded} عود × ${barLen}m)</strong></div>`;
+      trapezeMtoHtml = `<div class="calc-mini"><span>إجمالي ${rec.isCChan ? 'C-Channel' : 'الزاوية'} (طول الواحدة ${rec.trapezeLenM}م${mult===2?' ×2 Double':''})</span><strong>${totTrapezeM} m (${barsNeeded} عود × ${barLen}m)</strong></div>`;
       trapezeCopyLine = `• الترابيز (${rec.profileTxt}): ${hngCount} قطعة × ${rec.trapezeLenM}م${mult===2?' × 2 (Double)':''} = ${totTrapezeM} م (${barsNeeded} عود ${barLen}م)\n`;
       if (rec.isCChan) {
-        trapezeMtoHtml += `<div class="calc-mini"><span>صواميل سوستة + ورد مربعة (Spring Nuts)</span><strong class="ltr">${totalRodsCount} طقم (${rec.rod})</strong></div>`;
+        trapezeMtoHtml += `<div class="calc-mini"><span>صواميل سوستة + ورد مربعة (Spring Nuts)</span><strong>${totalRodsCount} طقم (${rec.rod})</strong></div>`;
         trapezeCopyLine += `• Spring Nuts + ورد مربعة (${rec.rod}): ${totalRodsCount} طقم\n`;
       }
     }
@@ -4409,8 +4413,8 @@
     let chwExtraHtml = '', chwCopyLine = '';
     if (hngSys === 'chw') {
       chwExtraHtml = `
-        <div class="calc-mini"><span>كراسي عازلة (${rec.insName} · سمك ${rec.ins}mm)</span><strong class="ltr">${hngCount} كرسي + ${hngCount} سادل صاج</strong></div>
-        <div class="calc-mini"><span>مقاس الهانجر على العزل (OD ${rec.insOd}mm)</span><strong class="ltr">Clevis ${rec.hngNom} (بدل ${rec.d}")</strong></div>`;
+        <div class="calc-mini"><span>كراسي عازلة (${rec.insName} · سمك ${rec.ins}mm)</span><strong>${hngCount} كرسي + ${hngCount} سادل صاج</strong></div>
+        <div class="calc-mini"><span>مقاس الهانجر على العزل (OD ${rec.insOd}mm)</span><strong>Clevis ${rec.hngNom} (بدل ${rec.d}")</strong></div>`;
       chwCopyLine = `• كراسي عازلة (${rec.insName} سمك ${rec.ins}mm): ${hngCount} كرسي + ${hngCount} سادل صاج مجلفن\n• مقاس الهانجر على العزل (OD ${rec.insOd}mm): Clevis ${rec.hngNom}\n`;
     }
 
@@ -4551,23 +4555,23 @@
       `• ${rodMeta.anchor}: ${anchorsCount} قطعة + Setting Tool ${rec.rod} + بنطة هيلتي ${rodMeta.bit}\n` +
       `• صواميل وورد (${rec.rod}): ${nutsCount} صامولة + ${washersCount} وردة`;
 
-    resEl.innerHTML = `<div class="calc-result">
+    setBidiHtml(resEl, `<div class="calc-result">
       <div style="font-size:12px;color:var(--text-muted);font-weight:700;">توزيع التحاميل المتساوي (${rec.label})</div>
       <div class="calc-main-val" style="color:${isOverCode ? 'var(--danger)' : 'var(--primary)'};">${hngCount} تحميلة · كل ${actualSpCm} سم</div>
       <div class="svg-wrap" style="margin:8px 0;">${svgHtml}</div>
       <div style="font-size:12px;font-weight:800;color:var(--primary);margin:6px 0 4px;">📦 حصر الخامات الجاهز للـ PR / MTO:</div>
       <div class="calc-sub-grid">
         <div class="calc-mini"><span>نوع ومقاس التحميلة</span><strong>${rec.profileTxt}</strong></div>
-        <div class="calc-mini"><span>تيش مجلفن ${rec.rod} (${rec.rodsPerHng} تيش/تحميلة)</span><strong class="ltr">${rodTotalM} m (${rodBars} سيخ × ${rodBarLen}m)</strong></div>
-        <div class="calc-mini"><span>${rodMeta.anchor} + بنطة هيلتي</span><strong class="ltr">${anchorsCount} أكمون · بنطة ${rodMeta.bit}</strong></div>
-        <div class="calc-mini"><span>صواميل وورد (${rec.rod})</span><strong class="ltr">${nutsCount} صامولة + ${washersCount} وردة</strong></div>
+        <div class="calc-mini"><span>تيش مجلفن ${rec.rod} (${rec.rodsPerHng} تيش/تحميلة)</span><strong>${rodTotalM} m (${rodBars} سيخ × ${rodBarLen}m)</strong></div>
+        <div class="calc-mini"><span>${rodMeta.anchor} + بنطة هيلتي</span><strong>${anchorsCount} أكمون · بنطة ${rodMeta.bit}</strong></div>
+        <div class="calc-mini"><span>صواميل وورد (${rec.rod})</span><strong>${nutsCount} صامولة + ${washersCount} وردة</strong></div>
         ${trapezeMtoHtml}
         ${chwExtraHtml}
       </div>
       <div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);line-height:1.6;">
         ${notes.map(n => `<div>• ${n}</div>`).join('')}
       </div>
-    </div>`;
+    </div>`);
     if (typeof updateCalcStickyBar === 'function') setTimeout(updateCalcStickyBar, 30);
   }
 
@@ -4622,10 +4626,11 @@
     valEl.textContent = '';
     const lblEl = document.createElement('span');
     lblEl.className = 'calc-sticky-lbl';
-    lblEl.textContent = labelTxt;
+    lblEl.innerHTML = formatBidiText ? formatBidiText(labelTxt) : esc(labelTxt);
     const numEl = document.createElement('span');
     numEl.className = 'calc-sticky-num' + (isLtrMain ? ' ltr' : '');
-    numEl.textContent = numTxt;
+    if (isLtrMain) numEl.textContent = numTxt;
+    else numEl.innerHTML = formatBidiText ? formatBidiText(numTxt) : esc(numTxt);
     valEl.appendChild(lblEl);
     valEl.appendChild(numEl);
     bar.classList.add('show');

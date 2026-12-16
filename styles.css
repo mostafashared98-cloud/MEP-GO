@@ -59,6 +59,31 @@
 
   .ltr { direction: ltr; unicode-bidi: isolate; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .en-inline { direction: ltr; unicode-bidi: isolate; display: inline-block; font-weight: 700; }
+  .bidi-ltr { direction: ltr; unicode-bidi: isolate; display: inline; }
+  .spec-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    justify-content: flex-start;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+  }
+  .spec-pill {
+    display: inline-block;
+    direction: rtl;
+    text-align: right;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px 8px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--primary);
+    line-height: 1.5;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
 
   /* Top Bar */
   .topbar {
@@ -364,6 +389,7 @@
   }
   .kv-list li > span:first-child { color: var(--text); font-weight: 600; flex: 0 1 auto; min-width: 110px; }
   .kv-val { font-weight: 800; color: var(--primary); flex: 1 1 160px; text-align: left; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+  .kv-val.kv-val-pills { flex: 1 1 100%; text-align: right; }
   .calc-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     margin-bottom: 10px;
